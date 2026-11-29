@@ -2798,7 +2798,12 @@ const DailyOrderModule = (() => {
     if (key === 'evtHarga' || key === 'evtPortions' || key === 'foodCostPct') val = parseFloat(val) || 0;
     form[key] = val;
     form.updatedAt = new Date().toISOString();
-    try { await DB.saveDailyOrderForm(form); } catch(e) {}
+    try {
+      await DB.saveDailyOrderForm(form);
+    } catch (e) {
+      console.warn('[DailyOrder] saveEventMeta:', e);
+      Notify.error('Gagal menyimpan', 'Perubahan mungkin tidak tersimpan ke server.');
+    }
     // Recompute budget display
     if (key === 'evtHarga' || key === 'evtPortions' || key === 'foodCostPct') {
       const budEl = document.getElementById('evt-budget-display');

@@ -1504,11 +1504,15 @@ const KasModule = (() => {
     if (!ok) return;
     const ids = [..._bulkSelected];
     let deleted = 0;
-    for (const id of ids) { try { await DB.deleteKas(id); _kas = _kas.filter(r=>r.id!==id); deleted++; } catch {} }
+    for (const id of ids) { try { await DB.deleteKas(id); _kas = _kas.filter(r=>r.id!==id); deleted++; } catch (e) { console.warn('[Kas] bulkDelete:', e); } }
     _bulkSelected.clear();
     const bar = document.getElementById('ks-bulk-bar'); if (bar) bar.remove();
     renderTransaksi();
-    Notify.success(`${deleted} baris dihapus`);
+    if (deleted < ids.length) {
+      Notify.warning(`${deleted} dari ${ids.length} baris dihapus`, `${ids.length - deleted} gagal — periksa koneksi lalu coba lagi.`);
+    } else {
+      Notify.success(`${deleted} baris dihapus`);
+    }
     DB.logActivity({type:'bulk_delete_kas', detail:`${deleted} baris dihapus`});
   }
 

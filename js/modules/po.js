@@ -1486,7 +1486,13 @@ else { window.POModule = (() => {
     try {
       await DB.deletePO(id);
       DB.logActivity?.({ type: 'delete_po', detail: `Hapus: ${target?.nomorEstimasi||id} (${target?.periode||''})`, rowId: id });
-    } catch(e) {}
+    } catch (e) {
+      console.warn('[PO] deletePO:', e);
+      if (target) _data.push(target);
+      Notify.error('Gagal menghapus anggaran', 'Periksa koneksi lalu coba lagi.');
+      _render();
+      return;
+    }
     _render();
     Notify.success('Anggaran dihapus');
   }

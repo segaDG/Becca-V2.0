@@ -2096,13 +2096,17 @@ const InventoryModule = (() => {
     const ids = [..._bulkSelected];
     let deleted = 0;
     for (const id of ids) {
-      try { await DB.deleteInventoryLog(id); _logs = _logs.filter(r=>r.id!==id); deleted++; } catch {}
+      try { await DB.deleteInventoryLog(id); _logs = _logs.filter(r=>r.id!==id); deleted++; } catch (e) { console.warn('[Inventory] bulkDelete:', e); }
     }
     _bulkSelected.clear();
     const bar = document.getElementById('iv-bulk-bar'); if (bar) bar.remove();
     _recalcStok();
     renderTransaksi(); renderStok();
-    Notify.success(`${deleted} baris dihapus`);
+    if (deleted < ids.length) {
+      Notify.warning(`${deleted} dari ${ids.length} baris dihapus`, `${ids.length - deleted} gagal — periksa koneksi lalu coba lagi.`);
+    } else {
+      Notify.success(`${deleted} baris dihapus`);
+    }
     DB.logActivity({type:'bulk_delete_inventory', detail:`${deleted} baris dihapus`});
   }
 

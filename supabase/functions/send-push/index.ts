@@ -3,10 +3,8 @@
 //   FIREBASE_CLIENT_EMAIL  = client_email dari service account JSON
 //   FIREBASE_PRIVATE_KEY   = private_key dari service account JSON
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
 const CORS = {
-  "Access-Control-Allow-Origin":  "*",
+  "Access-Control-Allow-Origin":  "https://segadg.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -110,7 +108,9 @@ async function sendOne(
 }
 
 // ── Main handler ─────────────────────────────────────────
-serve(async (req) => {
+// Deno.serve adalah API bawaan runtime Deno — tidak perlu import dari
+// deno.land/std (yang lama/deprecated, dulu @0.168.0 via http/server.ts).
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   const CLIENT_EMAIL  = Deno.env.get("FIREBASE_CLIENT_EMAIL");

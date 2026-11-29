@@ -2066,7 +2066,15 @@ Telp: 0267-8407252 | admin@pangansentosa.com`
     _invoices = _invoices.filter(i => i.id !== key && i.invoiceNum !== key);
 
     // Hapus dari DB
-    try { await DB.deleteInvoice(inv.id || key); } catch(e) {}
+    try {
+      await DB.deleteInvoice(inv.id || key);
+    } catch (e) {
+      console.warn('[Invoice] deleteInvoice:', e);
+      _invoices.push(inv);
+      Notify.error('Gagal menghapus invoice', 'Periksa koneksi lalu coba lagi.');
+      _renderFull();
+      return;
+    }
 
     // Kembalikan orders ke status belum di-invoice
     try {
