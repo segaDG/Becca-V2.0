@@ -765,13 +765,13 @@ const KasModule = (() => {
       <td><input class="ks-inp" type="text" value="${(r.vendor||'').replace(/"/g,'&quot;')}" placeholder="Vendor"
             id="ks-vendor-${r.id}"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
-      <td class="ks-num"><input class="ks-inp" type="number" min="0" step="1" value="${r.qty||0}"
+      <td class="ks-num"><input class="ks-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.qty||0}"
             id="ks-qty-${r.id}" oninput="KasModule._calcTotal('${r.id}')" style="text-align:right"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
       <td><input class="ks-inp" type="text" value="${r.satuan||''}" list="ks-sat-lst" id="ks-sat-${r.id}"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')">
           <datalist id="ks-sat-lst">${SATUANS.map(s=>`<option value="${s}">`).join('')}</datalist></td>
-      <td class="ks-num"><input class="ks-inp" type="number" min="0" value="${r.hargaSatuan||0}"
+      <td class="ks-num"><input class="ks-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.hargaSatuan||0}"
             id="ks-harga-${r.id}" oninput="KasModule._calcTotal('${r.id}')" style="text-align:right"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
       <td class="ks-num" title="Otomatis: qty × harga">
@@ -917,12 +917,6 @@ const KasModule = (() => {
     if (editingRow && !editingRow.contains(e.target)) {
       const id = _editingId;
       document.removeEventListener('click', _handleOutsideClick);
-      // Baris baru kosong → cancel, bukan commit
-      const row = _kas.find(r => r.id === id);
-      if (row && row._isNew && !(row.nama||'').trim()) {
-        cancelEdit(id);
-        return;
-      }
       const ok = await _doCommit(id, true); // skipValidation — bisa exit kapanpun
       if (ok) _editingId = null;
     }
@@ -960,11 +954,13 @@ const KasModule = (() => {
 
     // Focus first text input (jumlah read-only → redirect ke harga)
     if (focusField && focusField.startsWith('ks-jumlah-')) focusField = 'ks-harga-' + id;
-    setTimeout(() => {
+    // rAF ganda (paint-synced) — lebih reliable daripada setTimeout angka
+    // sembarang, konsisten dengan pola yang sudah dipakai di inventory.js
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       document.getElementById(focusField || 'ks-nama-'+id)?.focus();
       // Attach outside click AFTER render
       document.addEventListener('click', _handleOutsideClick);
-    }, 50);
+    }));
   }
 
   function _readRowFromDOM(id) {
@@ -987,6 +983,18 @@ const KasModule = (() => {
   async function _doCommit(id, skipValidation = false) {
     const row = _kas.find(r=>r.id===id);
     if (!row) return true;
+
+    // Baris baru yang masih kosong (nama belum diisi) saat mau exit/commit —
+    // discard, jangan simpan sampah ke DB. Berlaku untuk semua jalur keluar
+    // (outside-click, Enter, ganti baris, pindah tab), bukan cuma outside-click.
+    if (row._isNew && !(row.nama||'').trim()) {
+      _kas = _kas.filter(r => r.id !== id);
+      DB.deleteKas(id).catch(() => {});
+      const trEl = document.getElementById('ks-row-'+id);
+      if (trEl) trEl.remove();
+      return true;
+    }
+
     const origStr = row._original || '{}';
     const vals = _readRowFromDOM(id);
 
@@ -1142,18 +1150,18 @@ const KasModule = (() => {
     const today = new Date().toISOString().split('T')[0];
     const mo    = parseInt(today.split('-')[1]) - 1;
     const newRow = {
+      id: Utils.uid(), _isNew: true,
       tgl:today, nama:'', type:'', vendor:'',
       qty:1, satuan:'Pcs', hargaSatuan:0, jumlah:0,
       penerima:'', status:'', bulan:MONTHS[mo],
     };
-    try {
-      const saved = await DB.saveKas(newRow);
-      saved._isNew = true;
-      _kas.unshift(saved);
-      _page = 1;
-      renderTransaksi();
-      setTimeout(()=>startEdit(saved.id), 80);
-    } catch(e) { Notify.error('Gagal', e.message); }
+    // Tampil instan tanpa nunggu DB — baru benar2 tersimpan saat user commit
+    // (lihat _doCommit: baris baru yang masih kosong di-discard, bukan disimpan,
+    // jadi klik "+" berkali-kali tanpa isi apa-apa tidak bikin sampah di DB)
+    _kas.unshift(newRow);
+    _page = 1;
+    renderTransaksi();
+    requestAnimationFrame(() => requestAnimationFrame(() => startEdit(newRow.id)));
   }
 
   /* ── Anggaran Linking (Opsi 4: tracking kas → anggaran) ─────────

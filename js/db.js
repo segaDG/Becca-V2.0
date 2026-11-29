@@ -14,8 +14,11 @@ const DB = (() => {
   let _realtimeChannels = new Set(); // track active channel names to prevent duplicates
 
   // ── Supabase config (otomatis semua device) ──
-  // URL & key di-embed langsung agar tidak perlu setup manual
-  // Aman karena BECCA punya auth layer sendiri + RLS disabled via app logic
+  // URL & key di-embed langsung agar tidak perlu setup manual.
+  // anon key ini memang publik by design (RLS yang jaga) — TAPI per audit
+  // 2026-11-30, RLS masih permisif penuh (USING true) di beberapa tabel
+  // sensitif (kas/payroll/users). Jangan anggap anon key di sini "aman
+  // karena RLS" tanpa cek ulang status RLS aktual di dashboard dulu.
   const _SUPA_URL = 'https://pevwkyrsfpmzhwxkoask.supabase.co';
   const _SUPA_KEY_PARTS = [
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.',

@@ -624,7 +624,7 @@ const InventoryModule = (() => {
   const _INV_LOCK_KEY = 'becca_inv_locked_ids';
 
   // FIX: named function so removeEventListener works correctly
-  function _ivOutsideClick(e) {
+  async function _ivOutsideClick(e) {
     if (!_invEditId) return;
     if (e.target.closest('.becca-combo-drop,.notify-popup,.notify-container')) return;
     const el = document.getElementById('iv-row-'+_invEditId);
@@ -637,7 +637,7 @@ const InventoryModule = (() => {
         cancelLogEdit(id);
         return;
       }
-      const ok = _invCommit(id);
+      const ok = await _invCommit(id);
       if (ok) _invEditId = null;
     }
   }
@@ -1578,10 +1578,10 @@ const InventoryModule = (() => {
             onchange="InventoryModule._onJenisChange('${r.id}')"
             onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"
             ${!r.itemId ? 'disabled style="opacity:.4;cursor:not-allowed" title=\"Pilih barang dulu\"' : ''}>${jenisOpts}</select></td>
-      <td class="iv-num"><input class="iv-inp" type="number" min="0" value="${r.jumlah||0}" id="ivf-jumlah-${r.id}" style="text-align:right"
+      <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.jumlah||0}" id="ivf-jumlah-${r.id}" style="text-align:right"
         oninput="InventoryModule._onQtyChange('${r.id}',this.value)"
         onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
-      <td class="iv-num"><input class="iv-inp" type="number" min="0" value="${r.harga||0}" id="ivf-harga-${r.id}" style="text-align:right" onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
+      <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.harga||0}" id="ivf-harga-${r.id}" style="text-align:right" onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
       <td><select class="iv-sel" id="ivf-kode-${r.id}"
             onchange="InventoryModule._onKodeChange('${r.id}')"
             onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')">
@@ -1849,7 +1849,7 @@ const InventoryModule = (() => {
     };
   }
 
-  function startLogEdit(id, focusField) {
+  async function startLogEdit(id, focusField) {
     if (_invEditId === id) return;
     if (_invLocked.has(id)) return;  // Row terkunci
     // FIX: remove listener first
@@ -1858,7 +1858,7 @@ const InventoryModule = (() => {
     if (_invEditId) {
       const prevId = _invEditId;
       _invEditId = null;
-      const ok = _invCommit(prevId);
+      const ok = await _invCommit(prevId);
       if (!ok) return; // validation failed, stay on previous row
     }
     _invEditId = id;
@@ -1897,6 +1897,19 @@ const InventoryModule = (() => {
   async function _invCommit(id, skipValidation = false) {
     const row = _logs.find(r=>r.id===id);
     if (!row) return true;
+
+    // Baris baru yang masih kosong (belum pilih item) saat di-force-flush
+    // (skipValidation=true, misal pindah tab/halaman) — discard, jangan
+    // simpan sampah ke DB. Jalur commit normal tetap divalidasi seperti biasa
+    // di bawah (skipValidation=false), supaya user tidak kehilangan draft-nya.
+    if (skipValidation && row._isNew && !row.itemId) {
+      _logs = _logs.filter(r => r.id !== id);
+      DB.deleteInventoryLog(id).catch(() => {});
+      const trEl = document.getElementById('iv-row-'+id);
+      if (trEl) trEl.remove();
+      return true;
+    }
+
     const vals = _ivReadDOM(id);
 
     if (!skipValidation) {
@@ -1925,6 +1938,7 @@ const InventoryModule = (() => {
     Object.assign(row, vals);
     const newStr = JSON.stringify({tgl:row.tgl,itemId:row.itemId,itemNama:row.itemNama,jenis:row.jenis,jumlah:row.jumlah,harga:row.harga,kodeAktivitas:row.kodeAktivitas,hpp:row.hpp,pengambil:row.pengambil,penanggungJawab:row.penanggungJawab,catatan:row.catatan});
     row._hasChanged = origStr !== newStr;
+    _destroyItemCombo(id);
     const trEl = document.getElementById('iv-row-'+id);
     if (trEl) {
       const tbody   = document.getElementById('inv-tbody');
@@ -1966,11 +1980,21 @@ const InventoryModule = (() => {
   async function commitLogEdit(id) {
     if (_invEditId !== id) return;
     document.removeEventListener('click', _ivOutsideClick);
+    const prevTgl = _logs.find(r => r.id === id)?.tgl;
     const ok = await _invCommit(id);
     if (ok) {
       _invEditId = null;
-      _logs.sort((a,b) => (b.tgl||'').localeCompare(a.tgl||''));
-      renderTransaksi();
+      const row = _logs.find(r => r.id === id);
+      const tglChanged = row && row.tgl !== prevTgl;
+      const hasFilter  = !!(_logFilterNama || _logFilterTgl);
+      // _invCommit sudah menukar baris ini sendiri (lihat trEl.outerHTML di
+      // dalamnya) — rebuild penuh cuma perlu kalau urutan/filter bisa berubah
+      // (tgl beda posisinya di sort, atau ada filter aktif yg bisa sembunyikan/
+      // munculkan baris ini). Kalau tidak, hindari rebuild seluruh tabel.
+      if (tglChanged || hasFilter) {
+        _logs.sort((a,b) => (b.tgl||'').localeCompare(a.tgl||''));
+        renderTransaksi();
+      }
     }
     // if !ok: _invEditId stays, listener re-attached in _invCommit
   }
@@ -2003,6 +2027,7 @@ const InventoryModule = (() => {
       try { Object.assign(row, JSON.parse(row._original)); } catch {}
     }
     _invEditId = null;
+    _destroyItemCombo(id);
     const trEl = document.getElementById('iv-row-'+id);
     if (trEl) {
       const tbody   = document.getElementById('inv-tbody');
@@ -2010,6 +2035,14 @@ const InventoryModule = (() => {
       const rowNum  = allRows.indexOf(trEl) + 1;
       trEl.outerHTML = _ivRowView(row, rowNum, true);
     }
+  }
+
+  // Combo dropdown (Utils.initCombo) attach-nya ke input, tapi elemen
+  // dropdown-nya numpuk di document.body — kalau input-nya dibuang lewat
+  // outerHTML tanpa destroy() dulu, dropdown itu jadi orphan permanen.
+  function _destroyItemCombo(id) {
+    const txtEl = document.getElementById('ivf-item-txt-'+id);
+    txtEl?._comboHandle?.destroy?.();
   }
 
   function _logRowKeyDown(e, id) {
@@ -2028,7 +2061,7 @@ const InventoryModule = (() => {
       document.removeEventListener('click', _ivOutsideClick);
       const prevId = _invEditId;
       _invEditId = null;
-      const ok = _invCommit(prevId);
+      const ok = await _invCommit(prevId);
       if (!ok) return; // validation failed, block adding new row
     }
     // Clear active filters so new empty row is visible
@@ -2039,22 +2072,22 @@ const InventoryModule = (() => {
     }
     const today = new Date().toISOString().split('T')[0];
     const _user = (typeof Auth!=='undefined'&&Auth.currentUser()) ? (Auth.currentUser().nama||Auth.currentUser().username||'') : '';
-    const newRow = {tgl:today,itemId:'',itemNama:'',jenis:'MASUK',jumlah:0,stokAkhir:0,harga:0,kodeAktivitas:'',hpp:0,pengambil:'',penanggungJawab:_user,catatan:''};
-    try {
-      const saved = await DB.saveInventoryLog(newRow);
-      saved._isNew = true;  // strict validation until first commit
-      _logs.unshift(saved);
-      _invLogPage = 1;
-      DB.logActivity({type:'add_inventory', detail:'Baris baru', snapshot:{after: {...saved}}});
-      renderTransaksi();
-      // Wait for DOM to be fully rendered before starting edit
+    const newRow = {
+      id: Utils.uid(), _isNew: true, // strict validation until first commit
+      tgl:today,itemId:'',itemNama:'',jenis:'MASUK',jumlah:0,stokAkhir:0,harga:0,kodeAktivitas:'',hpp:0,pengambil:'',penanggungJawab:_user,catatan:''
+    };
+    // Tampil instan tanpa nunggu DB — baru benar2 tersimpan (+ dicatat ke
+    // activity log sekali oleh _invCommit) saat user commit baris ini.
+    _logs.unshift(newRow);
+    _invLogPage = 1;
+    renderTransaksi();
+    // Wait for DOM to be fully rendered before starting edit
+    requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const trEl = document.getElementById('iv-row-'+saved.id);
-          if (trEl) startLogEdit(saved.id);
-        });
+        const trEl = document.getElementById('iv-row-'+newRow.id);
+        if (trEl) startLogEdit(newRow.id);
       });
-    } catch(e) { Notify.error('Gagal', e.message); }
+    });
   }
 
   /* ── Bulk Delete ── */
