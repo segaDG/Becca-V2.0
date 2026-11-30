@@ -1109,7 +1109,7 @@ const TaskModule = (() => {
 
   function _shareUrl(t) {
     const base = location.href.startsWith('file:')
-      ? 'https://segaDG.github.io/Becca-V2.0/'
+      ? 'https://becca-catering.vercel.app/'
       : (location.origin + location.pathname.replace(/[^/]*$/, ''));
     const enc = encodeURIComponent;
     return base + 'share.html'

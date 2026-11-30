@@ -2,7 +2,7 @@
 // Env var yang dibutuhkan: FCM_SERVER_KEY (set di Netlify → Site Settings → Env Vars)
 
 const CORS = {
-  'Access-Control-Allow-Origin':  'https://segadg.github.io',
+  'Access-Control-Allow-Origin':  'https://becca-catering.vercel.app',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };

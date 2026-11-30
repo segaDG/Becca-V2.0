@@ -16,7 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { signToken } from '../_shared/token.ts';
 
 const CORS = {
-  'Access-Control-Allow-Origin':  'https://segadg.github.io',
+  'Access-Control-Allow-Origin':  'https://becca-catering.vercel.app',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };

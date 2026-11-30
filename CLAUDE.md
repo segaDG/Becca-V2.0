@@ -9,7 +9,7 @@
 | Frontend | Vanilla HTML/CSS/JS (no framework, no build step) |
 | Database | **Supabase** (PostgreSQL + RLS enabled) dengan localStorage fallback |
 | Auth | Custom session (localStorage/sessionStorage) + 30 min idle timeout |
-| Deploy | GitHub Pages — `https://segaDG.github.io/Becca-V2.0/` |
+| Deploy | Vercel — `https://becca-catering.vercel.app/` (production, dikonfirmasi 2026-11-30 — dokumen ini sebelumnya salah menyebut GitHub Pages, yang sempat menyebabkan CORS di Edge Function salah diarahkan) |
 | Repo | https://github.com/segaDG/Becca-V2.0 |
 
 ---
