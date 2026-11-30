@@ -1420,6 +1420,8 @@ const DB = (() => {
   return {
     init,
     getClient: _initClient,   // raw Supabase client (untuk broadcast channel: typing indicator)
+    _getSupabaseUrl: () => _getConfig().url,   // dipakai js/secure-write.js — jangan duplikasi URL di tempat lain
+    _getSupabaseKey: () => _getConfig().key,
     subscribe, unsubscribeAll, setupRealtime, onRealtimeChange,
     migrateFromLocalStorage, recoverFromLocalStorage,
     isReady: () => _ready,

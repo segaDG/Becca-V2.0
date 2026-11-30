@@ -578,24 +578,18 @@ else { window.SettingsModule = (() => {
     if (newPwd !== confirmPwd) { Notify.warning('Password baru tidak cocok'); return; }
     if (newPwd.length < 6)    { Notify.warning('Password minimal 6 karakter'); return; }
 
-    const user  = Auth.currentUser();
-    let users   = await DB.getUsers().catch(()=>[]);
-    let dbUser  = users.find(u => u.id===user.id || u.username===user.username);
-
-    if (!dbUser) {
-      dbUser = { ...(Auth._defaultUsers.find(u=>u.username===user.username)||{}) };
-      if (!dbUser.username) { Notify.error('User tidak ditemukan'); return; }
+    try {
+      // Verifikasi password lama + tulis hash baru dilakukan server-side
+      // (Edge Function) — lihat js/secure-write.js. Bukan lagi DB.saveUser
+      // langsung, supaya kolom password tidak bisa ditulis anon key mentah.
+      await SecureWrite.changePassword(oldPwd, newPwd);
+    } catch (e) {
+      Notify.error('Gagal ganti password', e.message);
+      return;
     }
-    const oldHash = await Auth._hash(oldPwd);
-    const pwMatch = Auth._isHashed(dbUser.password) ? dbUser.password === oldHash : dbUser.password === oldPwd;
-    if (!pwMatch) { Notify.error('Password lama salah'); return; }
-
-    dbUser.password = await Auth._hash(newPwd);
-    await DB.saveUser(dbUser);
-      _syncAuthJs();
+    _syncAuthJs();
     Modal.close(modalId);
     Notify.success('Password berhasil diubah!');
-    DB.logActivity({ type:'change_password', detail:'Password diubah' });
   }
 
   /* ===================== TAB: USER MANAGEMENT ===================== */
@@ -787,25 +781,37 @@ else { window.SettingsModule = (() => {
     if (!isEdit && !data.password)  { Notify.warning('Password wajib diisi'); return; }
     if (data.password && data.password.length<6) { Notify.warning('Password min. 6 karakter'); return; }
 
+    // Edit user: password lama/baru ditangani terpisah via SecureWrite
+    // (admin_reset_password) — bukan ditulis langsung lewat DB.saveUser,
+    // supaya kolom password tabel users tetap diproteksi. Ambil dulu
+    // password baru (plain) kalau diisi, lalu buang dari `data` supaya
+    // mergePreserve di bawah mengembalikan hash LAMA (tidak berubah) ke
+    // save utama — trigger DB cuma menolak kalau value password benar2
+    // berubah di jalur anon biasa.
+    const newPasswordPlain = isEdit ? (data.password || '') : '';
+    if (isEdit) delete data.password;
+
     if (isEdit) {
       const users = await DB.getUsers().catch(()=>[]);
       const old   = users.find(u=>u.id===existingId||u.username===existingId) ||
                     Auth._defaultUsers.find(u=>u.id===existingId||u.username===existingId);
-      if (old) {
-        Utils.mergePreserve(data, old);
-        if (!data.password) data.password = old.password;
-      }
+      if (old) Utils.mergePreserve(data, old);
       data.id = existingId||data.username;
     }
-    else if (!data.id) data.id = Utils.uid();
-
-    // Hash password if it's a new plaintext password (not already hashed)
-    if (data.password && !Auth._isHashed(data.password)) {
-      data.password = await Auth._hash(data.password);
+    else {
+      if (!data.id) data.id = Utils.uid();
+      // User baru: INSERT, bukan UPDATE — tidak ada password lama yang
+      // perlu diproteksi, jadi langsung hash seperti biasa.
+      if (data.password && !Auth._isHashed(data.password)) {
+        data.password = await Auth._hash(data.password);
+      }
     }
 
     try {
       await DB.saveUser(data);
+      if (isEdit && newPasswordPlain) {
+        await SecureWrite.adminResetPassword(data.id, newPasswordPlain);
+      }
       _syncAuthJs();
       Modal.close(modalId);
       Notify.success(isEdit?'User diperbarui':'User ditambahkan');

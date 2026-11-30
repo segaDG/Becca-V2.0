@@ -994,7 +994,7 @@ const KasModule = (() => {
     // karena row.nama belum ter-update saat guard ini jalan.
     if (row._isNew && !(vals.nama||'').trim()) {
       _kas = _kas.filter(r => r.id !== id);
-      DB.deleteKas(id).catch(() => {});
+      SecureWrite.deleteKas(id).catch(() => {});
       const trEl = document.getElementById('ks-row-'+id);
       if (trEl) trEl.remove();
       return true;
@@ -1083,7 +1083,7 @@ const KasModule = (() => {
     if (row && row._isNew) {
       _editingId = null;
       _kas = _kas.filter(r => r.id !== id);
-      DB.deleteKas(id).catch(() => {});
+      SecureWrite.deleteKas(id).catch(() => {});
       renderTransaksi();
       Notify.info('Baris baru dibatalkan');
       return;
@@ -1514,7 +1514,7 @@ const KasModule = (() => {
     if (!ok) return;
     const ids = [..._bulkSelected];
     let deleted = 0;
-    for (const id of ids) { try { await DB.deleteKas(id); _kas = _kas.filter(r=>r.id!==id); deleted++; } catch (e) { console.warn('[Kas] bulkDelete:', e); } }
+    for (const id of ids) { try { await SecureWrite.deleteKas(id); _kas = _kas.filter(r=>r.id!==id); deleted++; } catch (e) { console.warn('[Kas] bulkDelete:', e); } }
     _bulkSelected.clear();
     const bar = document.getElementById('ks-bulk-bar'); if (bar) bar.remove();
     renderTransaksi();
@@ -1539,12 +1539,12 @@ const KasModule = (() => {
     _kas = _kas.filter(r=>r.id!==id);
     UndoRedo.push('kas', {
       id, before: deleted, after: null,
-      save: async (data) => { if(data) { _kas.push(data); _kas.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')); await DB.saveKas({...data}); } else { _kas=_kas.filter(r=>r.id!==id); await DB.deleteKas(id); } },
+      save: async (data) => { if(data) { _kas.push(data); _kas.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')); await DB.saveKas({...data}); } else { _kas=_kas.filter(r=>r.id!==id); await SecureWrite.deleteKas(id); } },
       render: () => renderTransaksi()
     });
     renderTransaksi();
     const t = setTimeout(() => {
-      DB.deleteKas(id).catch(()=>{});
+      SecureWrite.deleteKas(id).catch(()=>{});
       DB.logActivity({type:'delete_kas', detail:'Baris dihapus'});
     }, 5000);
     Notify.undo('Baris dihapus', () => {
@@ -3887,7 +3887,7 @@ const KasModule = (() => {
     if (!ok) return;
     // Delete kas rows untuk section ini
     for (const r of linkedKas) {
-      try { await DB.deleteKas(r.id); _kas = _kas.filter(k => k.id !== r.id); } catch {}
+      try { await SecureWrite.deleteKas(r.id); _kas = _kas.filter(k => k.id !== r.id); } catch {}
     }
     // Migrate dari global-confirm ke per-section: kalau kasStatus='confirmed'
     // tapi confirmedDests kosong, isi confirmedDests dengan SEMUA dest dulu,
@@ -3933,7 +3933,7 @@ const KasModule = (() => {
         linkedKas = _kas.filter(r => r.bpDocId === docId && !r.bpDest && sectionNames.has((r.nama||'').toLowerCase().trim()));
       }
       for (const r of linkedKas) {
-        try { await DB.deleteKas(r.id); _kas = _kas.filter(k => k.id !== r.id); totalDeleted++; } catch {}
+        try { await SecureWrite.deleteKas(r.id); _kas = _kas.filter(k => k.id !== r.id); totalDeleted++; } catch {}
       }
       doc.confirmedDests = (doc.confirmedDests||[]).filter(x => x !== d);
       console.log(`Reset ${d} — ${linkedKas.length} kas rows deleted`);
@@ -3964,7 +3964,7 @@ const KasModule = (() => {
     if (!ok) return;
     // Delete linked kas rows
     for (const r of linkedKas) {
-      try { await DB.deleteKas(r.id); _kas = _kas.filter(k=>k.id!==r.id); } catch {}
+      try { await SecureWrite.deleteKas(r.id); _kas = _kas.filter(k=>k.id!==r.id); } catch {}
     }
     // Reset ALL status — return to draft so it disappears from kas dashboard
     doc.status = 'draft';

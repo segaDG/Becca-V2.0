@@ -141,6 +141,22 @@ const Auth = {
 
     try { await DB.logActivity({ type: 'login', detail: 'Login berhasil' }); } catch {}
 
+    // Mint token server-side (buat SecureWrite: payroll/hapus-kas/ganti-password).
+    // TIDAK boleh blokir login kalau gagal — login tetap sukses seperti biasa,
+    // cuma fitur yang butuh SecureWrite nanti akan minta login ulang saat dipakai.
+    try {
+      if (typeof SecureWrite !== 'undefined') {
+        const r = await fetch(DB._getSupabaseUrl().replace(/\/$/, '') + '/functions/v1/auth-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${DB._getSupabaseKey()}` },
+          body: JSON.stringify({ username, password }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.token) SecureWrite.setToken(j.token);
+        else console.warn('[Auth] Gagal mint secure token:', j.error || r.status);
+      }
+    } catch (e) { console.warn('[Auth] auth-token unreachable:', e.message); }
+
     // Daftarkan push token di background (tidak block login)
     setTimeout(async () => {
       if (!window.PushModule) { console.warn('[Push] PushModule belum loaded'); return; }
@@ -159,6 +175,7 @@ const Auth = {
     this._user = null;
     Utils.ls.del(this._SESSION_KEY);
     sessionStorage.removeItem(this._SESSION_KEY);
+    if (typeof SecureWrite !== 'undefined') SecureWrite.clearToken();
   },
 
   /* ===================== CURRENT USER ===================== */

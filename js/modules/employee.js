@@ -2415,7 +2415,7 @@ const EmployeeModule = (() => {
     });
     if (!ok) return;
     for (const id of ids) {
-      await DB.deleteEmpPayroll(id).catch(()=>{});
+      await SecureWrite.deletePayroll(id).catch(()=>{});
       _payroll = _payroll.filter(p => p.id !== id);
     }
     renderPayroll();
@@ -2470,7 +2470,7 @@ const EmployeeModule = (() => {
         createdAt: new Date().toISOString(),
       };
       try {
-        const saved = await DB.saveEmpPayroll(rec);
+        const saved = await SecureWrite.savePayroll(rec);
         _payroll.push(saved);
         created++;
       } catch(e) { console.warn('[Payroll] save failed:', e.message); }
@@ -2567,7 +2567,7 @@ const EmployeeModule = (() => {
     p.ket             = fd.get('ket')||'';
     p.totalGaji = Math.max(0, (p.gajiPokok||0) - p.potonganAbsensi - p.potonganHutang + p.bonus + p.lembur);
     try {
-      const saved = await DB.saveEmpPayroll(p);
+      const saved = await SecureWrite.savePayroll(p);
       const i = _payroll.findIndex(x => x.id === payId);
       if (i >= 0) _payroll[i] = saved;
       renderPayroll();
@@ -2592,7 +2592,7 @@ const EmployeeModule = (() => {
     p.statusPayroll = 'Lunas';
     p.tglDibayar    = new Date().toISOString().split('T')[0];
     try {
-      const saved = await DB.saveEmpPayroll(p);
+      const saved = await SecureWrite.savePayroll(p);
       const i = _payroll.findIndex(x => x.id === payId);
       if (i >= 0) _payroll[i] = saved;
 
