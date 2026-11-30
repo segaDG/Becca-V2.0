@@ -56,7 +56,7 @@ const EmployeeModule = (() => {
     const photoUrl = (_rawFoto && _rawFoto.startsWith('data:')) ? _rawFoto : '';
     if (photoUrl) {
       const eid = (emp.id||'').replace(/'/g,'');
-      return '<img loading="lazy" decoding="async" src="'+photoUrl+'" style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;object-fit:cover;cursor:zoom-in"'
+      return '<img loading="lazy" decoding="async" src="'+photoUrl+'" alt="Foto '+Utils.esc(emp.nama||'karyawan')+'" style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;object-fit:cover;cursor:zoom-in"'
         +' onclick="event.stopPropagation();EmployeeModule._viewPhoto(this.src)" title="Klik untuk perbesar">';
     }
     return '<div style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+color+';color:white;display:flex;align-items:center;justify-content:center;font-size:'+(sz*0.35)+'px;font-weight:700;flex-shrink:0">'+initials+'</div>';
@@ -623,7 +623,7 @@ const EmployeeModule = (() => {
           </div>
           <div style="padding:16px;text-align:center;min-height:80px;display:flex;align-items:center;justify-content:center">
             ${emp.ktpUrl
-              ? `<img loading="lazy" decoding="async" src="${emp.ktpUrl}" style="max-width:100%;max-height:260px;border-radius:var(--r);object-fit:contain;cursor:zoom-in;box-shadow:var(--shadow)"
+              ? `<img loading="lazy" decoding="async" src="${emp.ktpUrl}" alt="Foto KTP ${Utils.esc(emp.nama||'karyawan')}" style="max-width:100%;max-height:260px;border-radius:var(--r);object-fit:contain;cursor:zoom-in;box-shadow:var(--shadow)"
                       onclick="EmployeeModule._viewPhoto(this.src)" title="Klik untuk perbesar">`
               : `<div style="color:var(--text-3);font-size:13px">Belum ada foto KTP${canEdit ? ' · Klik "Edit / Upload KTP" untuk menambahkan' : ''}</div>`}
           </div>
@@ -687,8 +687,9 @@ const EmployeeModule = (() => {
     const allBulans = [...new Set(_logs.map(l=>l.bulan).filter(b=>b))].sort((a,b)=>a-b);
     const BULAN_LABEL = {1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'Mei',6:'Jun',7:'Jul',8:'Ags',9:'Sep',10:'Okt',11:'Nov',12:'Des'};
 
-    const totalHutang = _logs.reduce((s,l)=>s+(l.hutang||(l.jenis==='BERHUTANG'?l.jumlah:0)||0), 0);
-    const totalBayar  = _logs.reduce((s,l)=>s+(l.bayar||(l.jenis==='BAYAR HUTANG'?l.jumlah:0)||0), 0);
+    const kasbonLogs  = _logs.filter(l => l.nama); // exclude entri "+ Log" generik (lihat _renderLogRows)
+    const totalHutang = kasbonLogs.reduce((s,l)=>s+(l.hutang||(l.jenis==='BERHUTANG'?l.jumlah:0)||0), 0);
+    const totalBayar  = kasbonLogs.reduce((s,l)=>s+(l.bayar||(l.jenis==='BAYAR HUTANG'?l.jumlah:0)||0), 0);
     const saldo       = totalHutang - totalBayar;
 
     document.getElementById('emp-tab-logbook').innerHTML = `
@@ -696,7 +697,7 @@ const EmployeeModule = (() => {
       <div style="display:flex;gap:var(--s3);margin-bottom:var(--s4);flex-wrap:wrap">
         ${[
    {l:'Sisa Hutang',   v:Utils.formatRupiah(saldo,false),        c:saldo>0?'var(--danger)':'var(--success)'},
-          {l:'Total Records', v:_logs.length+' entri',                 c:'var(--text-2)'},
+          {l:'Total Records', v:kasbonLogs.length+' entri',             c:'var(--text-2)'},
         ].map(s=>`
           <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 16px;min-width:130px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
             <div style="font-size:10px;color:var(--text-3);margin-bottom:2px">${s.l}</div>
@@ -793,7 +794,13 @@ const EmployeeModule = (() => {
     const canEdit     = Auth.can('employee','edit');
     const cols        = canEdit ? 8 : 7;
 
-    let logs = [..._logs];
+    // _logs juga menyimpan entri "+ Log" generik dari kartu karyawan
+    // (employeeId/tgl/type/catatan — SP, cuti, prestasi, dll, lihat
+    // openLogModal/_submitLog) — bukan entri kasbon (nama/hutang/bayar).
+    // Keduanya berbagi tabel yang sama tapi beda bentuk; tabel Logbook ini
+    // KHUSUS kasbon, jadi saring entri yang tidak punya `nama` supaya tidak
+    // muncul sebagai baris kosong membingungkan.
+    let logs = _logs.filter(l => l.nama);
     if (filterNama)            logs = logs.filter(l=>l.nama===filterNama);
     if (filterBulan)           logs = logs.filter(l=>String(l.bulan)===filterBulan);
     if (filterKonf !== '_all_') logs = logs.filter(l=>l.konfirmasi===filterKonf);
@@ -917,7 +924,7 @@ const EmployeeModule = (() => {
           <div class="form-group" style="display:flex;align-items:center;gap:12px;margin-bottom:0">
             <div id="emp-foto-preview" style="width:60px;height:60px;border-radius:50%;overflow:hidden;flex-shrink:0;
                  background:var(--surface2);border:2px dashed var(--border2);display:flex;align-items:center;justify-content:center">
-              ${d.fotoUrl ? '<img loading="lazy" decoding="async" src="'+d.fotoUrl+'" style="width:100%;height:100%;object-fit:cover">' : '<span style="font-size:24px">👤</span>'}
+              ${d.fotoUrl ? '<img loading="lazy" decoding="async" src="'+d.fotoUrl+'" alt="Pratinjau foto diri" style="width:100%;height:100%;object-fit:cover">' : '<span style="font-size:24px">👤</span>'}
             </div>
             <div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px;font-weight:600">Foto Diri</div>
@@ -932,7 +939,7 @@ const EmployeeModule = (() => {
           <div class="form-group" style="display:flex;align-items:center;gap:12px;margin-bottom:0">
             <div id="emp-ktp-preview" style="width:100px;height:62px;border-radius:6px;overflow:hidden;flex-shrink:0;
                  background:var(--surface2);border:2px dashed var(--border2);display:flex;align-items:center;justify-content:center">
-              ${d.ktpUrl ? '<img loading="lazy" decoding="async" src="'+d.ktpUrl+'" style="width:100%;height:100%;object-fit:contain">' : '<span style="font-size:20px">🪪</span>'}
+              ${d.ktpUrl ? '<img loading="lazy" decoding="async" src="'+d.ktpUrl+'" alt="Pratinjau foto KTP" style="width:100%;height:100%;object-fit:contain">' : '<span style="font-size:20px">🪪</span>'}
             </div>
             <div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px;font-weight:600">Foto KTP</div>
@@ -1114,7 +1121,13 @@ const EmployeeModule = (() => {
     const fd   = new FormData(document.getElementById('log-form'));
     const data = Object.fromEntries(fd.entries());
     if (!data.employeeId) { Notify.warning('Pilih karyawan'); return; }
-    if (editId) data.id = editId;
+    if (editId) {
+      data.id = editId;
+      // Merge dari existing — form cuma punya employeeId/tgl/type/catatan,
+      // field lain (kalau ada ditambah nanti) akan hilang kalau tidak di-merge.
+      const existing = _logs.find(l => l.id === editId);
+      if (existing) Utils.mergePreserve(data, existing);
+    }
     try {
       const saved = await DB.saveEmployeeLog(data);
       const idx   = _logs.findIndex(l=>l.id===saved.id);
@@ -1144,7 +1157,7 @@ const EmployeeModule = (() => {
       title: 'Foto Karyawan',
       size: 'modal-sm',
       body: `<div style="text-align:center;padding:var(--s4)">
-        <img loading="lazy" decoding="async" src="${src}" style="max-width:100%;max-height:70vh;border-radius:var(--r-lg);box-shadow:var(--shadow-lg)">
+        <img loading="lazy" decoding="async" src="${src}" alt="Foto diperbesar" style="max-width:100%;max-height:70vh;border-radius:var(--r-lg);box-shadow:var(--shadow-lg)">
         </div>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Tutup</button>`,
     });
@@ -1190,7 +1203,7 @@ const EmployeeModule = (() => {
       if (!compressed) return;
       _tempFotoUrl = compressed;
       const prev = document.getElementById('emp-foto-preview');
-      if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+compressed+'" style="width:100%;height:100%;object-fit:cover">';
+      if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+compressed+'" alt="Pratinjau foto diri" style="width:100%;height:100%;object-fit:cover">';
     };
     reader.onerror = function() { Notify.error('Gagal membaca file'); };
     reader.readAsDataURL(file);
@@ -1212,7 +1225,7 @@ const EmployeeModule = (() => {
       if (!compressed) return;
       _tempKtpUrl = compressed;
       const prev = document.getElementById('emp-ktp-preview');
-      if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+compressed+'" style="width:100%;height:100%;object-fit:contain">';
+      if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+compressed+'" alt="Pratinjau foto KTP" style="width:100%;height:100%;object-fit:contain">';
     };
     reader.onerror = function() { Notify.error('Gagal membaca file KTP'); };
     reader.readAsDataURL(file);
@@ -1373,6 +1386,17 @@ const EmployeeModule = (() => {
     const log = _logs.find(l=>l.id===id);
     if (!log) { _lbEditId = null; return; }
 
+    // Baris baru yang masih kosong (nama belum dipilih) saat mau exit/commit
+    // — discard, jangan simpan sampah ke DB. Cek nilai LIVE dari DOM, bukan
+    // log.nama yang masih versi lama sebelum di-assign di bawah.
+    if (log._isNew && !(tr.querySelector('[data-f="nama"]')?.value || '').trim()) {
+      _logs = _logs.filter(l => l.id !== id);
+      DB.deleteEmployeeLog(id).catch(() => {});
+      _lbEditId = null;
+      tr.remove();
+      return;
+    }
+
     // Read values from DOM
     const get = (name) => tr.querySelector('[data-f="'+name+'"]')?.value ?? log[name];
     const tgl       = get('tgl') || log.tgl;
@@ -1385,6 +1409,7 @@ const EmployeeModule = (() => {
     const konfirmasi= get('konfirmasi') || log.konfirmasi;
 
     Object.assign(log, {tgl, nama, bulan, hutang, bayar, ket, pj, konfirmasi});
+    delete log._isNew;
     _lbEditId = null;
 
     DB.saveEmployeeLog(log).then(() => {
@@ -1458,8 +1483,8 @@ const EmployeeModule = (() => {
       </td>
       <td>${inp('ket', l.ket||l.catatan||'')}</td>
       <td>${inp('pj', l.pj||'')}</td>
-      <td>${inp('hutang', l.hutang||0, 'number', 'min="0"')}</td>
-      <td>${inp('bayar', l.bayar||0, 'number', 'min="0"')}</td>
+      <td>${inp('hutang', l.hutang||0, 'text', 'inputmode="numeric" pattern="[0-9]*"')}</td>
+      <td>${inp('bayar', l.bayar||0, 'text', 'inputmode="numeric" pattern="[0-9]*"')}</td>
       <td>
         <select data-f="konfirmasi" style="width:100%;border:none;outline:none;background:transparent;padding:0 4px;font-size:11px">
           <option value="CONFIRMED" ${l.konfirmasi==='CONFIRMED'?'selected':''}>✓ Konfirmasi</option>
@@ -1480,8 +1505,18 @@ const EmployeeModule = (() => {
   }
 
   function _lbCancelEdit(id) {
-    _lbEditId = null;
     const log = _logs.find(l=>l.id===id);
+    // Baris baru: Esc selalu cancel (hapus dari local + DB), terlepas dari
+    // apa yg sudah diketik — sama seperti pola di kas.js/ap.js.
+    if (log && log._isNew) {
+      _lbEditId = null;
+      _logs = _logs.filter(l => l.id !== id);
+      DB.deleteEmployeeLog(id).catch(() => {});
+      document.getElementById('lb-row-'+id)?.remove();
+      Notify.info('Baris baru dibatalkan');
+      return;
+    }
+    _lbEditId = null;
     if (!log) return;
     const tr = document.getElementById('lb-row-'+id);
     if (!tr) return;
@@ -1491,24 +1526,23 @@ const EmployeeModule = (() => {
     tr.outerHTML = _lbRowView(log, rowNum);
   }
 
-  async function addLogRow() {
+  function addLogRow() {
     // Tambah baris baru di atas tabel (langsung editable)
     if (_lbEditId) _lbCommit(_lbEditId);
     const today = new Date().toISOString().split('T')[0];
     const nowBulan = new Date().getMonth() + 1;
     const newLog = {
+      id: Utils.uid(), _isNew: true,
       tgl: today, nama: '', bulan: nowBulan,
       hutang: 0, bayar: 0, ket: '', pj: '', konfirmasi: '',
     };
-    try {
-      const saved = await DB.saveEmployeeLog(newLog);
-      _logs.unshift(saved);
-      // Jangan lock baris baru
-      _lbEditId = null;
-      renderLogbook();
-      // Auto-edit baris pertama
-      setTimeout(() => _lbStartEdit(saved.id), 50);
-    } catch(e) { Notify.error('Gagal', e.message); }
+    // Tampil instan tanpa nunggu DB — baru benar2 tersimpan saat _lbCommit
+    // pertama kali berhasil. Baris yang ditinggal kosong (Esc atau pindah
+    // baris) di-discard, bukan disimpan — lihat guard di _lbCommit/_lbCancelEdit.
+    _logs.unshift(newLog);
+    _lbEditId = null;
+    renderLogbook();
+    requestAnimationFrame(() => requestAnimationFrame(() => _lbStartEdit(newLog.id)));
   }
 
   function _renderDataTable() {
@@ -1649,7 +1683,7 @@ const EmployeeModule = (() => {
 
   // Recalc semua karyawan sekaligus (bulk fix)
   async function recalcAllHutang() {
-    let fixed = 0;
+    let fixed = 0, failed = 0;
     const empNames = new Set(_employees.map(e=>e.nama));
     // Hanya proses nama yang exact match di employee list
     const names = [...new Set(_logs.map(l=>l.nama).filter(n=>n&&empNames.has(n)))];
@@ -1661,11 +1695,15 @@ const EmployeeModule = (() => {
       const emp    = _employees.find(e=>e.nama===nama);
       if (emp && emp.sisaHutang !== sisa) {
         emp.sisaHutang = sisa;
-        await DB.saveEmployee(emp).catch(()=>{});
-        fixed++;
+        try { await DB.saveEmployee(emp); fixed++; }
+        catch (e) { console.warn('[Employee] recalcAllHutang save failed:', nama, e); failed++; }
       }
     }
-    if (fixed>0) { Notify.success('Hutang diperbarui: '+fixed+' karyawan'); }
+    if (failed > 0) {
+      Notify.warning(fixed + ' karyawan diperbarui, ' + failed + ' gagal', 'Periksa koneksi lalu coba lagi untuk yang gagal.');
+    } else if (fixed > 0) {
+      Notify.success('Hutang diperbarui: ' + fixed + ' karyawan');
+    }
     return fixed;
   }
 
@@ -2406,20 +2444,48 @@ const EmployeeModule = (() => {
     const checked = [...document.querySelectorAll('.pay-check:checked')];
     if (!checked.length) return;
     const ids     = checked.map(c => c.dataset.id);
-    const hasLunas = ids.some(id => _payroll.find(p => p.id===id && p.statusPayroll==='Lunas'));
+    const hasLunas  = ids.some(id => _payroll.find(p => p.id===id && p.statusPayroll==='Lunas'));
+    const linkedLogs = _logs.filter(l => ids.includes(l.payrollId));
     const ok = await Modal.confirm({
       title: 'Hapus Payroll?',
       message: `Hapus <strong>${ids.length}</strong> data payroll yang dipilih?`
-        + (hasLunas ? `<br><span style="color:var(--danger);font-size:12px">⚠ Termasuk data yang sudah <strong>Lunas</strong>.</span>` : ''),
+        + (hasLunas ? `<br><span style="color:var(--danger);font-size:12px">⚠ Termasuk data yang sudah <strong>Lunas</strong>.</span>` : '')
+        + (linkedLogs.length ? `<br><span style="color:var(--warning);font-size:12px">⚠ ${linkedLogs.length} catatan potongan hutang di logbook yang terhubung akan ikut dibatalkan.</span>` : ''),
       confirmText: 'Hapus',
     });
     if (!ok) return;
+    const affectedNamas = new Set();
+    let deleted = 0, failed = 0, logsReverted = 0;
     for (const id of ids) {
-      await SecureWrite.deletePayroll(id).catch(()=>{});
+      try {
+        await SecureWrite.deletePayroll(id);
+      } catch (e) {
+        console.warn('[Employee] deletePayroll failed:', id, e);
+        failed++;
+        continue; // payroll ini masih ada — jangan hapus dari local state
+                  // ataupun batalkan log kasbon-nya, karena belum benar2 terhapus
+      }
       _payroll = _payroll.filter(p => p.id !== id);
+      deleted++;
+      // Batalkan juga catatan "bayar hutang" otomatis yang dibuat _markPayrollLunas
+      // untuk payroll ini — kalau tidak, sisaHutang karyawan jadi permanen lebih
+      // rendah dari yang seharusnya, tanpa payroll yang menjustifikasinya lagi.
+      const linked = _logs.filter(l => l.payrollId === id);
+      for (const log of linked) {
+        await DB.deleteEmployeeLog(log.id).catch(()=>{});
+        if (log.nama) affectedNamas.add(log.nama);
+        logsReverted++;
+      }
+      _logs = _logs.filter(l => l.payrollId !== id);
     }
+    affectedNamas.forEach(nama => _recalcHutang(nama));
     renderPayroll();
-    Notify.success(ids.length + ' data payroll dihapus');
+    if (failed > 0) {
+      Notify.warning(deleted + ' dari ' + ids.length + ' payroll dihapus', failed + ' gagal — periksa koneksi lalu coba lagi.');
+    } else {
+      Notify.success(deleted + ' data payroll dihapus'
+        + (logsReverted ? ` · ${logsReverted} catatan hutang dibatalkan` : ''));
+    }
   }
 
   async function generatePayroll() {
@@ -2608,6 +2674,8 @@ const EmployeeModule = (() => {
           ket:         'Potongan gaji ' + bulanNama + ' ' + p.tahun,
           pj:          'Payroll',
           konfirmasi:  'CONFIRMED',
+          payrollId:   p.id, // link balik ke payroll ini — dipakai _deletePayrollBatch
+                              // untuk ikut membatalkan catatan ini kalau payroll-nya dihapus
         };
         const savedLog = await DB.saveEmployeeLog(logEntry).catch(() => null);
         if (savedLog) {
@@ -2913,7 +2981,7 @@ const EmployeeModule = (() => {
     if (!dataUrl) return;
     _tempFotoUrl = dataUrl;
     const prev = document.getElementById('emp-foto-preview');
-    if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
+    if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+dataUrl+'" alt="Pratinjau foto diri" style="width:100%;height:100%;object-fit:cover">';
   }
 
   async function _pickKtp() {
@@ -2924,7 +2992,7 @@ const EmployeeModule = (() => {
     if (!dataUrl) return;
     _tempKtpUrl = dataUrl;
     const prev = document.getElementById('emp-ktp-preview');
-    if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+dataUrl+'" style="width:100%;height:80px;object-fit:cover;border-radius:4px">';
+    if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+dataUrl+'" alt="Pratinjau foto KTP" style="width:100%;height:80px;object-fit:cover;border-radius:4px">';
   }
 
   function reArrangeLb() { _logs.sort((a,b)=>((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||''))); renderLogbook(); Notify.success('Data diurutkan berdasarkan tanggal'); }
