@@ -346,13 +346,14 @@ const APModule = (() => {
 
   const _AP_COL_MAP = ['','tgl','supplier','keterangan','qty','satuan','hargaSatuan','total','tglBayar','status'];
 
-  function _onGridFill(tblId, colIdx, srcRow, targetRows, val) {
+  async function _onGridFill(tblId, colIdx, srcRow, targetRows, val) {
     const tbody = document.querySelector('#ap-main-table tbody');
     if (!tbody) return;
     const key = _AP_COL_MAP[colIdx]; if (!key) return;
     const isNum = key==='qty'||key==='hargaSatuan'||key==='total';
     const parsed = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
-    let saved = 0, skipped = 0;
+    let skipped = 0;
+    const saves = [];
     targetRows.forEach(ri => {
       const tr = tbody.children[ri]; if (!tr) return;
       const id = tr.id.replace('ap-row-','');
@@ -361,17 +362,24 @@ const APModule = (() => {
       row[key] = parsed;
       if (key === 'tglBayar') row.tgl_bayar = parsed;
       if (key==='qty'||key==='hargaSatuan') row.total=(row.qty||0)*(row.hargaSatuan||0);
-      DB.saveAP({...row}).catch(()=>{});
-      saved++;
+      // Hitung sukses dari hasil save ASLI, bukan asumsi \u2014 dulu `saved++`
+      // jalan tanpa peduli DB.saveAP gagal atau tidak (selalu klaim sukses).
+      saves.push(DB.saveAP({...row}).then(() => true).catch(() => false));
     });
+    const results = await Promise.all(saves);
+    const saved  = results.filter(Boolean).length;
+    const failed = results.length - saved;
     if (skipped) Notify.warning(skipped+' baris dilewati \u2014 isi tanggal bayar dulu sebelum set LUNAS');
-    if (saved) { Notify.success(saved+' baris diperbarui'); applyFilter(); }
+    if (saved) applyFilter();
+    if (failed) Notify.error(failed+' baris gagal disimpan', 'Periksa koneksi lalu coba lagi.');
+    else if (saved) Notify.success(saved+' baris diperbarui');
   }
 
-  function _onGridPaste(tblId, startRow, startCol, pasteRows) {
+  async function _onGridPaste(tblId, startRow, startCol, pasteRows) {
     const tbody = document.querySelector('#ap-main-table tbody');
     if (!tbody) return;
-    let saved = 0, skipped = 0;
+    let skipped = 0;
+    const saves = [];
     pasteRows.forEach((cols, ri) => {
       const tr = tbody.children[startRow+ri]; if (!tr) return;
       const id = tr.id.replace('ap-row-','');
@@ -385,11 +393,15 @@ const APModule = (() => {
         if (key === 'tglBayar') row.tgl_bayar = parsed;
       });
       if (row.qty && row.hargaSatuan) row.total=(row.qty||0)*(row.hargaSatuan||0);
-      DB.saveAP({...row}).catch(()=>{});
-      saved++;
+      saves.push(DB.saveAP({...row}).then(() => true).catch(() => false));
     });
+    const results = await Promise.all(saves);
+    const saved  = results.filter(Boolean).length;
+    const failed = results.length - saved;
     if (skipped) Notify.warning(skipped+' baris dilewati \u2014 isi tanggal bayar dulu sebelum set LUNAS');
-    if (saved) { Notify.success(saved+' baris diperbarui'); applyFilter(); }
+    if (saved) applyFilter();
+    if (failed) Notify.error(failed+' baris gagal disimpan', 'Periksa koneksi lalu coba lagi.');
+    else if (saved) Notify.success(saved+' baris diperbarui');
   }
 
   function _updateSummaryCards(data) {
@@ -1399,27 +1411,35 @@ const APModule = (() => {
   }
   function _apSaveLocks() { localStorage.setItem(_AP_LOCK_KEY, JSON.stringify([..._apLocked])); }
 
-  function _apOutsideClick(e) {
+  async function _apOutsideClick(e) {
     if (!_apEditId) return;
     if (document.getElementById('_val-popup')) return;
     // Ignore clicks on modal overlays or confirm dialogs
     if (e.target.closest('.modal-overlay,.modal-backdrop')) return;
     const tr = document.getElementById('ap-row-'+_apEditId);
     if (tr && !tr.contains(e.target)) {
-      // Baris baru kosong → cancel
+      // Baris baru kosong → cancel. Cek nilai LIVE dari DOM (sama seperti
+      // yang dibaca _apCommit via data-f), bukan row.keterangan yang baru
+      // ter-update SETELAH _apCommit jalan — kalau pakai row.keterangan,
+      // baris yang baru saja diisi malah ikut terhapus (bug yang sama
+      // pernah terjadi di kas.js).
       const row = _ap.find(r => r.id === _apEditId);
-      if (row && row._isNew && !(row.keterangan||'').trim()) {
+      const liveKet = tr.querySelector('[data-f="keterangan"]')?.value || '';
+      if (row && row._isNew && !liveKet.trim()) {
         _apCancel(_apEditId);
         return;
       }
-      _apCommit(_apEditId);
+      await _apCommit(_apEditId);
     }
   }
 
-  function apStartEdit(id) {
+  async function apStartEdit(id) {
     if (_apLocked.has(id)) { _apLocked.delete(id); _apSaveLocks(); }
     if (_apEditId === id) return;
-    if (_apEditId) _apCommit(_apEditId);
+    if (_apEditId) {
+      const ok = await _apCommit(_apEditId);
+      if (!ok) return; // validasi gagal di baris sebelumnya — jangan pindah baris
+    }
     _apEditId = id;
     const tr = document.getElementById('ap-row-'+id);
     if (!tr) return;
@@ -1431,23 +1451,24 @@ const APModule = (() => {
     setTimeout(() => document.addEventListener('click', _apOutsideClick), 50);
   }
 
-  function _apCommitAndAdd(id) {
+  async function _apCommitAndAdd(id) {
     if (!id) return;
     document.removeEventListener('click', _apOutsideClick);
     // Save current, then add new row
-    const origEditId = _apEditId;
-    _apCommit(id);
-    // If commit succeeded (_apEditId is now null), add new row
-    if (!_apEditId) apAddRow();
+    const ok = await _apCommit(id);
+    if (ok) apAddRow();
   }
 
+  /** Return true kalau commit berhasil (atau tidak ada perubahan), false
+   *  kalau validasi gagal (baris masih dalam mode edit, user harus
+   *  melengkapi dulu atau klik Batal). */
   async function _apCommit(id) {
-    if (!id) return;
+    if (!id) return true;
     document.removeEventListener('click', _apOutsideClick);
     const tr = document.getElementById('ap-row-'+id);
-    if (!tr) { _apEditId=null; applyFilter(); return; }
+    if (!tr) { _apEditId=null; applyFilter(); return true; }
     const row = _ap.find(r=>r.id===id);
-    if (!row) { _apEditId=null; applyFilter(); return; }
+    if (!row) { _apEditId=null; applyFilter(); return true; }
     const g = f => { const el = tr.querySelector('[data-f="'+f+'"]'); return el ? el.value : null; };
     const ket = (g('keterangan') || row.keterangan || row.item || row.ket || '').trim();
     const sat = (g('satuan') || row.satuan || '').trim();
@@ -1464,7 +1485,7 @@ const APModule = (() => {
       if (missing.length) {
         Notify.warning('Lengkapi field: ' + missing.join(', '));
         setTimeout(() => document.addEventListener('click', _apOutsideClick), 50);
-        return;
+        return false;
       }
     }
 
@@ -1475,7 +1496,7 @@ const APModule = (() => {
       const tglEl = tr.querySelector('[data-f="tglBayar"]');
       if (tglEl) tglEl.focus();
       setTimeout(() => document.addEventListener('click', _apOutsideClick), 50);
-      return;
+      return false;
     }
     Object.assign(row, {
       tgl: g('tgl') || row.tgl,
@@ -1509,6 +1530,7 @@ const APModule = (() => {
       if (!_apEditId) applyFilter();
       Notify.success('AP disimpan!');
     } catch(e) { Notify.error('Gagal', e.message); }
+    return true;
   }
 
   function _apCancel(id) {
@@ -1568,10 +1590,10 @@ const APModule = (() => {
       +'<td style="'+p+'">'+inp('tgl',r.tgl,'date')+'</td>'
       +'<td style="'+p+'"><select data-f="supplier" data-eid="'+eid+'" onkeydown="APModule._apKey(event)" style="width:100%;border:none;outline:none;background:transparent;font-size:12px;padding:0 4px">'+supOpts+'</select></td>'
       +'<td style="'+p+'">'+inp('keterangan',r.keterangan||r.item||r.ket||'')+'</td>'
-      +'<td style="'+p+'">'+inp('qty',r.qty,'number','min=0 style="text-align:right"')+'</td>'
+      +'<td style="'+p+'">'+inp('qty',r.qty,'text','inputmode="numeric" pattern="[0-9]*" style="text-align:right"')+'</td>'
       +'<td style="'+p+'">'+inp('satuan',r.satuan)+'</td>'
-      +'<td style="'+p+'">'+inp('hargaSatuan',r.hargaSatuan,'number','min=0')+'</td>'
-      +'<td style="'+p+'">'+inp('total',r.total,'number','min=0')+'</td>'
+      +'<td style="'+p+'">'+inp('hargaSatuan',r.hargaSatuan,'text','inputmode="numeric" pattern="[0-9]*"')+'</td>'
+      +'<td style="'+p+'">'+inp('total',r.total,'text','inputmode="numeric" pattern="[0-9]*"')+'</td>'
       +'<td style="'+p+'">'+inp('tglBayar',r.tglBayar||r.tgl_bayar||'','date')+'</td>'
       +'<td style="'+p+'"><select data-f="status" data-eid="'+eid+'" onkeydown="APModule._apKey(event)" style="width:100%;border:none;outline:none;background:transparent;font-size:11px;font-weight:700;padding:0 4px">'+stOpts+'</select></td>'
       +'<td style="'+p+'"></td>'
@@ -1580,16 +1602,21 @@ const APModule = (() => {
   }
 
   async function apAddRow() {
-    if (_apEditId) _apCommit(_apEditId);
+    if (_apEditId) {
+      const ok = await _apCommit(_apEditId);
+      if (!ok) return; // validasi baris sebelumnya masih gagal, jangan buka baris baru
+    }
     const today = new Date().toISOString().split('T')[0];
-    const newRow = { tgl:today, supplier:'', keterangan:'', qty:0, satuan:'Pcs', hargaSatuan:0, total:0, terbayar:0, status:'BELUM', jatuhTempo:'' };
-    try {
-      const saved = await DB.saveAP(newRow);
-      _ap.unshift(saved);
-      saved._isNew = true;
-      applyFilter();
-      setTimeout(()=>apStartEdit(saved.id), 60);
-    } catch(e) { Notify.error('Gagal',e.message); }
+    const newRow = {
+      id: Utils.uid(), _isNew: true,
+      tgl:today, supplier:'', keterangan:'', qty:0, satuan:'Pcs', hargaSatuan:0, total:0, terbayar:0, status:'BELUM', jatuhTempo:'',
+    };
+    // Tampil instan tanpa nunggu DB — baru benar2 tersimpan saat _apCommit
+    // pertama kali berhasil. Baris yang dibatalkan sebelum terisi tidak
+    // pernah menyentuh DB sama sekali (lihat _apCancel/_apOutsideClick).
+    _ap.unshift(newRow);
+    applyFilter();
+    requestAnimationFrame(() => requestAnimationFrame(() => apStartEdit(newRow.id)));
   }
 
 

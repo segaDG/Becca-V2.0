@@ -910,12 +910,12 @@ else { window.POModule = (() => {
     return `<tr class="po-editing" data-idx="${i}" style="border-bottom:1px solid var(--border);${bg};outline:2px solid rgba(99,102,241,.4);outline-offset:-2px;position:relative;z-index:1">
       <td style="padding:12px 6px;text-align:center;color:var(--text-3);font-size:10px">${it.namaBarang?i+1:''}</td>
       <td style="padding:4px" data-key="namaBarang"><input value="${esc(it.namaBarang)}" ${kd} style="${ist}"></td>
-      <td style="padding:4px" data-key="qty"><input type="number" min="0" step="1" value="${it.qty||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
+      <td style="padding:4px" data-key="qty"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.qty||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
       <td style="padding:4px" data-key="satuan"><input value="${esc(it.satuan)}" ${kd} style="${ist}"></td>
       <td style="padding:4px" data-key="keterangan"><input value="${esc(it.keterangan)}" ${kd} style="${ist}"></td>
-      <td style="padding:4px" data-key="harga"><input type="number" min="0" step="1" value="${it.harga||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
+      <td style="padding:4px" data-key="harga"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.harga||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
       <td class="po-total-cell" style="padding:12px 8px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:11px;background:rgba(71,85,105,.07);color:${it.totalHarga?'var(--text)':'var(--text-3)'}">${it.totalHarga ? rp(it.totalHarga) : ''}</td>
-      <td style="padding:4px;background:rgba(244,63,94,.05)" data-key="alokasiDanaReal"><input type="number" min="0" step="1" value="${it.alokasiDanaReal||''}" ${kd} style="${nst};background:rgba(244,63,94,.03)" onfocus="this.select()"></td>
+      <td style="padding:4px;background:rgba(244,63,94,.05)" data-key="alokasiDanaReal"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.alokasiDanaReal||''}" ${kd} style="${nst};background:rgba(244,63,94,.03)" onfocus="this.select()"></td>
     </tr>`;
   }
 
@@ -1038,7 +1038,7 @@ else { window.POModule = (() => {
   }
 
   /* ── GridSelect callbacks ──────────────────── */
-  function _onFill(tblId, colIdx, srcRow, targetRows, val) {
+  async function _onFill(tblId, colIdx, srcRow, targetRows, val) {
     const tbl = document.getElementById('po-table');
     if (!tbl) return;
     const docId = tbl.dataset.doc;
@@ -1056,12 +1056,16 @@ else { window.POModule = (() => {
       changed++;
     });
     if (changed) {
-      DB.savePO(doc).catch(()=>{});
       const tbody = tbl.querySelector('tbody');
       const locked = doc.status==='selesai'||doc.status==='arsip';
       if (tbody) tbody.innerHTML = doc.items.map((it,i) => _viewRow(docId, it, i, locked)).join('');
       _updateFooter(docId);
-      Notify.success(changed+' baris diperbarui');
+      try {
+        await DB.savePO(doc);
+        Notify.success(changed+' baris diperbarui');
+      } catch (e) {
+        Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+      }
     }
   }
 
@@ -1087,18 +1091,23 @@ else { window.POModule = (() => {
     _onClearBatch.changed++;
     // Debounce: batch multiple cell clears jadi 1 save + 1 render
     clearTimeout(_onClearBatch.timer);
-    _onClearBatch.timer = setTimeout(() => {
-      DB.savePO(doc).catch(() => {});
+    _onClearBatch.timer = setTimeout(async () => {
+      const n = _onClearBatch.changed;
       const tbody = tbl.querySelector('tbody');
       const locked = doc.status === 'selesai' || doc.status === 'arsip';
       if (tbody) tbody.innerHTML = doc.items.map((it, i) => _viewRow(docId, it, i, locked)).join('');
       _updateFooter(docId);
-      Notify.success(_onClearBatch.changed + ' cell dikosongkan');
       _onClearBatch = { docId: null, changed: 0, timer: null };
+      try {
+        await DB.savePO(doc);
+        Notify.success(n + ' cell dikosongkan');
+      } catch (e) {
+        Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+      }
     }, 100);
   }
 
-  function _onPaste(tblId, startRow, startCol, pasteRows) {
+  async function _onPaste(tblId, startRow, startCol, pasteRows) {
     const tbl = document.getElementById('po-table');
     if (!tbl) return;
     const docId = tbl.dataset.doc;
@@ -1118,12 +1127,16 @@ else { window.POModule = (() => {
       changed++;
     });
     if (changed) {
-      DB.savePO(doc).catch(()=>{});
       const tbody = tbl.querySelector('tbody');
       const locked = doc.status==='selesai'||doc.status==='arsip';
       if (tbody) tbody.innerHTML = doc.items.map((it,i) => _viewRow(docId, it, i, locked)).join('');
       _updateFooter(docId);
-      Notify.success(changed+' baris dipaste');
+      try {
+        await DB.savePO(doc);
+        Notify.success(changed+' baris dipaste');
+      } catch (e) {
+        Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+      }
     }
   }
 
@@ -1205,7 +1218,7 @@ else { window.POModule = (() => {
     _copiedRow = { ...doc.items[idx] };
     Notify.success('Baris di-copy');
   }
-  function _pasteRow(docId, idx) {
+  async function _pasteRow(docId, idx) {
     if (!_copiedRow) { Notify.warning('Belum ada baris yang di-copy'); return; }
     if (_editState) _commitEdit();
     const doc = _data.find(d => d.id === docId);
@@ -1213,9 +1226,13 @@ else { window.POModule = (() => {
     const newItem = { ...(_copiedRow) };
     newItem.totalHarga = (Number(newItem.qty)||0) * (Number(newItem.harga)||0);
     doc.items.splice(idx + 1, 0, newItem);
-    DB.savePO(doc).catch(() => {});
     openAnggaran(docId);
-    Notify.success('Baris di-paste');
+    try {
+      await DB.savePO(doc);
+      Notify.success('Baris di-paste');
+    } catch (e) {
+      Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+    }
   }
   function _deleteRow(docId, idx) {
     if (_editState) _commitEdit();

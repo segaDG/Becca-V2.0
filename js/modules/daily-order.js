@@ -1795,7 +1795,7 @@ const DailyOrderModule = (() => {
         </td>
         <td style="padding:4px 3px">
           <input id="di-harga" class="form-control" style="${inp('text-align:right;width:80px')}"
-            type="number" step="100" min="0" placeholder="0" value="${harga0||''}"
+            type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${harga0||''}"
             oninput="DailyOrderModule._liveCompute()"
             onkeydown="DailyOrderModule._editKeyDown(event,'di-aktqty')"
             onfocus="DailyOrderModule._cancelEstBlur()">
@@ -1805,10 +1805,12 @@ const DailyOrderModule = (() => {
         </td>
         <td style="padding:4px 3px">
           <input id="di-aktqty" class="form-control" style="${inp('text-align:right;width:60px')}"
-            type="number" step="1" min="0" placeholder="0" value="${aktQ0||''}"
+            type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="${aktQ0||''}"
+            enterkeyhint="next"
             oninput="DailyOrderModule._liveCompute()"
             onkeydown="DailyOrderModule._aktQtyKeyDown(event)"
-            onfocus="DailyOrderModule._cancelEstBlur()">
+            onfocus="DailyOrderModule._cancelEstBlur()"
+            onblur="DailyOrderModule._aktQtyBlur()">
         </td>
         <td id="di-akttot-d" style="padding:4px 6px;text-align:right;color:#10b981;font-size:11px;white-space:nowrap">
           ${aktQ0&&harga0?(aktQ0*harga0).toLocaleString('id-ID'):'-'}
@@ -1821,7 +1823,8 @@ const DailyOrderModule = (() => {
         <td style="padding:4px 3px;min-width:90px">
           <input id="di-catatan" class="form-control" style="${inp('')}"
             placeholder="Catatan..." value="${it?.catatan||''}"
-            onkeydown="DailyOrderModule._editKeyDown(event,null)">
+            onkeydown="DailyOrderModule._editKeyDown(event,null)"
+            onfocus="DailyOrderModule._cancelAktBlur()">
         </td>
         <td style="padding:4px 3px;text-align:center;white-space:nowrap">
           <button onclick="DailyOrderModule._saveEditRow()" title="Simpan [Enter]"
@@ -1908,8 +1911,26 @@ const DailyOrderModule = (() => {
   /* Enter on AKT QTY: save + jump to next row's aktqty */
   function _aktQtyKeyDown(e) {
     if (e.key === 'Escape') { e.preventDefault(); _cancelEdit(); return; }
-    if (e.key === 'Enter')  { e.preventDefault(); _saveEditRow('di-aktqty'); }
+    if (e.key === 'Enter')  { e.preventDefault(); _cancelAktBlur(); _saveEditRow('di-aktqty'); }
   }
+
+  /** Mobile: AKT QTY blur → save row (sama seperti Enter), safety net untuk
+      Android Chrome yang kadang tidak fire keydown 'Enter' di input numeric.
+      Field ini sebelumnya TIDAK punya fallback apa pun — Enter-nya dead di
+      Android kalau keydown tidak fire, beda dengan EST QTY yang sudah ada
+      _estQtyBlur. */
+  let _aktBlurTimer = null;
+  function _aktQtyBlur() {
+    if (_saving) return;
+    const item = document.getElementById('di-item')?.value.trim();
+    const aktVal = document.getElementById('di-aktqty')?.value;
+    if (!item || aktVal === '' || aktVal == null) return;
+    _aktBlurTimer = setTimeout(() => {
+      if (_saving) return;
+      _saveEditRow('di-aktqty');
+    }, 250);
+  }
+  function _cancelAktBlur() { clearTimeout(_aktBlurTimer); }
 
   /* Item field: Arrow keys navigate suggest, Tab/Enter picks best match */
   function _itemKeyDown(e) {
@@ -2276,7 +2297,7 @@ const DailyOrderModule = (() => {
       try { invItems = JSON.parse(localStorage.getItem('becca_inv_products')||'[]'); } catch {}
     }
 
-    let synced = 0, created = 0, updated = 0, skipped = 0;
+    let synced = 0, created = 0, updated = 0, skipped = 0, failed = 0;
 
     for (const it of toSync) {
       // Match item by name: exact first, then partial (contains)
@@ -2310,14 +2331,23 @@ const DailyOrderModule = (() => {
         await DB.saveInventoryLog(logData);
         if (existing) updated++; else created++;
         synced++;
-      } catch(e) { console.warn('[Sync] error:', it.item, e); }
+      } catch(e) { failed++; console.warn('[Sync] error:', it.item, e); }
     }
 
     const msg = [];
     if (created) msg.push(created + ' baru');
     if (updated) msg.push(updated + ' diupdate');
     if (skipped) msg.push(skipped + ' dilewati (item tidak ada di stok)');
-    Notify.success('Sync: ' + synced + ' item → Inventory' + (msg.length ? ' (' + msg.join(', ') + ')' : ''));
+    if (failed)  msg.push(failed + ' gagal disimpan');
+    // Jangan klaim sukses kalau sync-nya sebagian/seluruhnya gagal — dulu
+    // toast selalu hijau "Sync: 0 item" pun masih muncul kalau koneksi putus.
+    if (failed && !synced) {
+      Notify.error('Sync gagal', failed + ' item gagal disimpan — periksa koneksi lalu coba lagi.');
+    } else if (failed) {
+      Notify.warning('Sync sebagian: ' + synced + ' berhasil, ' + failed + ' gagal' + (msg.length ? ' (' + msg.join(', ') + ')' : ''));
+    } else {
+      Notify.success('Sync: ' + synced + ' item → Inventory' + (msg.length ? ' (' + msg.join(', ') + ')' : ''));
+    }
   }
 
   /* ── COPY FORM ke shift/tanggal lain ── */
@@ -3040,7 +3070,7 @@ const DailyOrderModule = (() => {
   }
 
   function startEditItem(itemId, focusField) {
-    _cancelEstBlur(); // cegah blur timer dari edit row sebelumnya
+    _cancelEstBlur(); _cancelAktBlur(); // cegah blur timer dari edit row sebelumnya
     _editingItemId = itemId;
     _renderContent();
     setTimeout(() => {
@@ -3104,6 +3134,7 @@ const DailyOrderModule = (() => {
     const ok = await Modal.confirm({ title:'Hapus Bulk', message:`Hapus <strong>${count}</strong> bahan dari form ini?`, danger:true, confirmText:`Hapus ${count} Bahan` });
     if (!ok) return;
     const ids = [..._bulkSelected];
+    const prevItems = form.items;
     form.items = (form.items||[]).filter(i => !ids.includes(i.id));
     form.updatedAt = new Date().toISOString();
     try {
@@ -3112,7 +3143,11 @@ const DailyOrderModule = (() => {
       const bar = document.getElementById('do-bulk-bar'); if (bar) bar.remove();
       _renderContent();
       Notify.success(`${count} bahan dihapus`);
-    } catch(e) { Notify.error('Gagal menghapus'); }
+    } catch(e) {
+      console.error('[DO] bulkDelete:', e);
+      form.items = prevItems; // rollback — jangan tinggalkan form desync dari DB
+      Notify.error('Gagal menghapus');
+    }
   }
 
   async function deleteItem(itemId) {
@@ -3210,7 +3245,7 @@ const DailyOrderModule = (() => {
     setFormMonth, prevFormMonth, nextFormMonth,
     createForm, addEvent, saveEventMeta, copyEstToAkt, syncToInventory, openCopyFormModal, doCopyForm, printForm, toggleStatus, deleteForm, updateFormMeta,
     startAddItem, startEditItem, deleteItem, _bulkToggle, _bulkToggleAll, _bulkDelete, _bulkClear, goToDate,
-    _saveEditRow, _cancelEdit, _itemKeyDown, _showItemSuggest, _pickSuggest, _onItemBlur, _editKeyDown, _estQtyKeyDown, _estQtyBlur, _cancelEstBlur, _aktQtyKeyDown,
+    _saveEditRow, _cancelEdit, _itemKeyDown, _showItemSuggest, _pickSuggest, _onItemBlur, _editKeyDown, _estQtyKeyDown, _estQtyBlur, _cancelEstBlur, _aktQtyKeyDown, _aktQtyBlur, _cancelAktBlur,
     _liveCompute, _autoFillFromInventory,
     openBasicItemsModal, addSelectedBasicItems, _basicCheckAll,
     _renderRejectedCards, _acknowledgeRejection,

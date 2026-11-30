@@ -481,7 +481,7 @@ window.POBelanjaPasarModule = (() => {
               <td style="padding:8px 4px;text-align:right;background:rgba(5,150,105,.04)">
                 ${locked
                   ? `<span style="font-family:var(--font-mono);font-weight:600">${_n2(it.qtyCikopo)}</span>`
-                  : `<input type="number" min="0" step="0.5" value="${it.qtyCikopo||''}" data-idx="${i}" placeholder="0"
+                  : `<input type="text" inputmode="decimal" value="${it.qtyCikopo||''}" data-idx="${i}" placeholder="0"
                       class="bp-cikopo-input"
                       onchange="POBelanjaPasarModule._onCikopoChange(${i},+this.value)"
                       onkeydown="POBelanjaPasarModule._onCikopoKey(event,${i})"
@@ -491,7 +491,7 @@ window.POBelanjaPasarModule = (() => {
               <td style="padding:8px 4px;text-align:right;background:rgba(245,158,11,.04)">
                 ${locked
                   ? `<span style="font-family:var(--font-mono);font-weight:600">${_n2(it.qtySupplier)}</span>`
-                  : `<input type="number" min="0" step="0.5" value="${it.qtySupplier||''}" data-idx="${i}" placeholder="0"
+                  : `<input type="text" inputmode="decimal" value="${it.qtySupplier||''}" data-idx="${i}" placeholder="0"
                       class="bp-supplier-input"
                       onchange="POBelanjaPasarModule._onSupplierChange(${i},+this.value)"
                       onkeydown="POBelanjaPasarModule._onSupplierKey(event,${i})"
@@ -886,10 +886,17 @@ window.POBelanjaPasarModule = (() => {
     if (!_doc) return;
     const ok = await Modal.confirm({title:'Hapus Form Belanja Pasar',message:'Data ini akan dihapus permanen.',danger:true,confirmText:'Hapus'});
     if (!ok) return;
-    _data = _data.filter(d => d.id !== _doc.id);
-    try { await DB.deleteBelanjaPasar(_doc.id); } catch {}
-    Notify.success('Data dihapus');
-    _renderList();
+    const target = _doc;
+    _data = _data.filter(d => d.id !== target.id);
+    try {
+      await DB.deleteBelanjaPasar(target.id);
+      Notify.success('Data dihapus');
+      _renderList();
+    } catch (e) {
+      console.warn('[POBelanjaPasar] deleteDoc:', e);
+      _data.push(target);
+      Notify.error('Gagal menghapus', 'Periksa koneksi lalu coba lagi.');
+    }
   }
 
   async function _selesaikan() {
