@@ -181,6 +181,12 @@ const Auth = {
   /* ===================== CURRENT USER ===================== */
   currentUser() {
     if (this._user) return this._user;
+    // Fallback kalau dipanggil sebelum init() (harusnya tidak terjadi di
+    // alur normal — app.js selalu panggil init() duluan — tapi kalau
+    // suatu saat ada yang manggil lebih awal, cek localStorage ("Ingat
+    // saya") DULU sebelum sessionStorage, sama seperti urutan di init().
+    const saved = Utils.ls.get(this._SESSION_KEY);
+    if (saved) { this._user = saved; return this._user; }
     const sess = sessionStorage.getItem(this._SESSION_KEY);
     if (sess) { try { this._user = JSON.parse(sess); } catch {} }
     return this._user;
