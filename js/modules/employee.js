@@ -687,7 +687,7 @@ const EmployeeModule = (() => {
     const allBulans = [...new Set(_logs.map(l=>l.bulan).filter(b=>b))].sort((a,b)=>a-b);
     const BULAN_LABEL = {1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'Mei',6:'Jun',7:'Jul',8:'Ags',9:'Sep',10:'Okt',11:'Nov',12:'Des'};
 
-    const kasbonLogs  = _logs.filter(l => l.nama); // exclude entri "+ Log" generik (lihat _renderLogRows)
+    const kasbonLogs  = _logs.filter(l => l.nama || l._isNew); // exclude entri "+ Log" generik (lihat _renderLogRows)
     const totalHutang = kasbonLogs.reduce((s,l)=>s+(l.hutang||(l.jenis==='BERHUTANG'?l.jumlah:0)||0), 0);
     const totalBayar  = kasbonLogs.reduce((s,l)=>s+(l.bayar||(l.jenis==='BAYAR HUTANG'?l.jumlah:0)||0), 0);
     const saldo       = totalHutang - totalBayar;
@@ -800,7 +800,9 @@ const EmployeeModule = (() => {
     // Keduanya berbagi tabel yang sama tapi beda bentuk; tabel Logbook ini
     // KHUSUS kasbon, jadi saring entri yang tidak punya `nama` supaya tidak
     // muncul sebagai baris kosong membingungkan.
-    let logs = _logs.filter(l => l.nama);
+    // l._isNew = baris kasbon yang baru dibuat via addLogRow, namanya memang
+    // masih kosong sampai user isi — harus tetap tampil supaya bisa diedit.
+    let logs = _logs.filter(l => l.nama || l._isNew);
     if (filterNama)            logs = logs.filter(l=>l.nama===filterNama);
     if (filterBulan)           logs = logs.filter(l=>String(l.bulan)===filterBulan);
     if (filterKonf !== '_all_') logs = logs.filter(l=>l.konfirmasi===filterKonf);
@@ -982,7 +984,7 @@ const EmployeeModule = (() => {
           <div class="form-group">
             <label class="form-label">Status</label>
             <select name="status" class="form-control">
-              ${['Tetap','Kontrak','Percobaan','Harian','Arsip'].map(s=>`<option value="${s}" ${d.status===s?'selected':''}>${s}</option>`).join('')}
+              ${_EMP_STATUSES.map(s=>`<option value="${s}" ${d.status===s?'selected':''}>${s}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -1322,11 +1324,18 @@ const EmployeeModule = (() => {
     'Arsip':     {bg:'rgba(100,116,139,.12)',color:'#64748b', border:'rgba(100,116,139,.3)'},
   };
 
+  // Satu sumber kebenaran untuk daftar status karyawan — dipakai di form Edit
+  // Karyawan DAN quick-dropdown (_statusDropdown). Sebelumnya dua tempat ini
+  // punya daftar berbeda (form cuma 5 dari 8), jadi status RESIGN/Fired/ACTIVE
+  // yang di-set lewat quick-dropdown bisa ke-overwrite diam-diam kalau form
+  // Edit Karyawan dibuka & disimpan lagi (dropdown-nya default ke opsi
+  // pertama karena value aslinya tidak ada di daftar).
+  const _EMP_STATUSES = ['ACTIVE','Tetap','Kontrak','Percobaan','Harian','RESIGN','Fired','Arsip'];
+
   function _statusDropdown(emp) {
-    const ALL_STATUSES = ['ACTIVE','Tetap','Kontrak','Percobaan','Harian','RESIGN','Fired','Arsip'];
     const id    = (emp.id||'').replace(/['"]/g,'');
     const clr   = _STATUS_COLORS[emp.status] || {bg:'var(--surface2)',color:'var(--text-2)',border:'var(--border)'};
-    const opts  = ALL_STATUSES.map(s=>`<option value="${s}" ${emp.status===s?'selected':''}>${s}</option>`).join('');
+    const opts  = _EMP_STATUSES.map(s=>`<option value="${s}" ${emp.status===s?'selected':''}>${s}</option>`).join('');
     return `<select
       style="font-size:11px;padding:2px 6px;height:auto;min-width:90px;border-radius:4px;
              background:${clr.bg};color:${clr.color};border:1px solid ${clr.border};
@@ -1737,6 +1746,7 @@ const EmployeeModule = (() => {
     const totalB    = empLogs.reduce((s,l)=>s+(l.bayar||0),0);
     const sisaH     = Math.max(0, totalH - totalB);
     const tglFmt    = log.tgl ? log.tgl.split('-').reverse().join('/') : '-';
+    const linkedPayroll = log.payrollId ? _payroll.find(p => p.id === log.payrollId) : null;
 
     Modal.open({ id: mid,
       title: '📋 Detail Logbook',
@@ -1778,6 +1788,11 @@ const EmployeeModule = (() => {
                 {l:'Status',          v: log.konfirmasi==='CONFIRMED'
                   ? '<span class="badge badge-success">✓ Konfirmasi</span>'
                   : '<span class="badge badge-neutral">Pending</span>'},
+                {l:'Sumber',          v: log.payrollId
+                  ? (linkedPayroll
+                      ? `<a href="javascript:void(0)" onclick="Modal.close('${mid}');EmployeeModule.openSlipGaji('${log.payrollId}')" style="color:var(--primary);text-decoration:underline">Potongan payroll ${BULAN_LABEL[linkedPayroll.bulan]||''} ${linkedPayroll.tahun||''} →</a>`
+                      : '<span style="color:var(--text-3)">Potongan payroll (data payroll sudah dihapus)</span>')
+                  : '<span style="color:var(--text-3)">Input manual</span>'},
               ].map(r=>`
                 <tr>
                   <td style="padding:7px 8px;color:var(--text-3);border-bottom:1px solid var(--border);width:45%">${r.l}</td>
@@ -2509,7 +2524,8 @@ const EmployeeModule = (() => {
       });
       if (!ok) return;
     }
-    let created = 0;
+    let created = 0, failed = 0, lastErr = '';
+    const toProcess = emps.filter(emp => !existing.find(p => p.empId === emp.id));
     for (const emp of emps) {
       if (existing.find(p => p.empId === emp.id)) continue;
       // Compute work period based on grup gajian
@@ -2539,11 +2555,18 @@ const EmployeeModule = (() => {
         const saved = await SecureWrite.savePayroll(rec);
         _payroll.push(saved);
         created++;
-      } catch(e) { console.warn('[Payroll] save failed:', e.message); }
+      } catch(e) { console.warn('[Payroll] save failed:', e.message); failed++; lastErr = e.message; }
     }
     renderPayroll();
     const grupInfo = _payGrup ? ' · Tgl ' + _payGrup : '';
-    Notify.success('Payroll ' + monthName + ' ' + year + grupInfo + ': ' + created + ' karyawan dibuat');
+    const label = 'Payroll ' + monthName + ' ' + year + grupInfo;
+    if (failed > 0) {
+      Notify.error(label + ': gagal untuk ' + failed + ' dari ' + toProcess.length + ' karyawan', lastErr);
+    } else if (created === 0) {
+      Notify.info(label + ': tidak ada karyawan baru untuk diproses (semua sudah ada payroll-nya)');
+    } else {
+      Notify.success(label + ': ' + created + ' karyawan dibuat');
+    }
   }
 
   function openSlipGaji(payId) {

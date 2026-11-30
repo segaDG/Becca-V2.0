@@ -80,7 +80,10 @@ Deno.serve(async (req) => {
       case 'save_payroll': {
         if (!can(role, customPrivileges, 'emp_finance', 'all')) return err(403, 'Tidak punya izin edit payroll');
         const rec = payload as Record<string, unknown>;
-        if (!rec?.id) return err(400, 'payload.id wajib');
+        if (!rec) return err(400, 'payload wajib');
+        // Payroll baru (dari generatePayroll) belum punya id — generate di sini,
+        // mirror perilaku js/db.js _save() yang auto-assign id kalau kosong.
+        if (!rec.id) rec.id = crypto.randomUUID();
         const minimal = { id: rec.id, data: JSON.stringify(rec), updated_at: new Date().toISOString() };
         // Pakai .select() array, bukan .single() — upsert yang tidak mengubah
         // apa pun bisa balas HTTP 204 (no content) dan .single() akan error
