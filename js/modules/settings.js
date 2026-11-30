@@ -546,21 +546,28 @@ else { window.SettingsModule = (() => {
 
   /* ===================== CHANGE PASSWORD ===================== */
   function openChangePasswordModal() {
-    const mid = Utils.uid(); Modal.open({ id: mid,
-      title: '🔑 Ganti Password',
+    const mid = Utils.uid();
+    const pwdField = (fieldName, inputId, extra) => `
+      <div class="input-group">
+        <input name="${fieldName}" id="${inputId}" type="password" class="form-control" ${extra||''}>
+        <button type="button" class="input-toggle-btn" tabindex="-1" title="Lihat password"
+          onclick="SettingsModule._togglePwdField('${inputId}', this)">${Icons.use('eye', {size:15})}</button>
+      </div>`;
+    Modal.open({ id: mid,
+      title: 'Ganti Password',
       body: `
         <form id="pwd-form">
           <div class="form-group">
             <label class="form-label">Password Lama <span class="req">*</span></label>
-            <input name="oldPwd" type="password" class="form-control" required>
+            ${pwdField('oldPwd', 'pwd-old-'+mid, 'required')}
           </div>
           <div class="form-group">
             <label class="form-label">Password Baru <span class="req">*</span></label>
-            <input name="newPwd" type="password" class="form-control" required minlength="6">
+            ${pwdField('newPwd', 'pwd-new-'+mid, 'required minlength="6"')}
           </div>
           <div class="form-group">
             <label class="form-label">Konfirmasi Password Baru <span class="req">*</span></label>
-            <input name="confirmPwd" type="password" class="form-control" required>
+            ${pwdField('confirmPwd', 'pwd-confirm-'+mid, 'required')}
           </div>
         </form>
       `,
@@ -570,6 +577,15 @@ else { window.SettingsModule = (() => {
       `,
     });
     return mid;
+  }
+
+  function _togglePwdField(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.innerHTML = Icons.use(show ? 'eye-off' : 'eye', {size:15});
+    btn.title = show ? 'Sembunyikan password' : 'Lihat password';
   }
 
   async function _changePassword(modalId) {
@@ -3053,7 +3069,7 @@ else { window.SettingsModule = (() => {
 
   return {
     init, switchTab,
-    saveGeneralSettings, _handleLogoUpload, _removeLogo, openChangePasswordModal, _changePassword,
+    saveGeneralSettings, _handleLogoUpload, _removeLogo, openChangePasswordModal, _changePassword, _togglePwdField,
     renderKeamanan, enable2FA, disable2FA, regenerateBackupCodes, revokeTrusted, saveOTPProviderConfig,
     renderUsers, openUserModal, _submitUser, toggleUser, deleteUser, bulkCreateFromEmployees, _doBulkCreate,
     renderPrivilege, savePrivileges, resetPrivileges, _onPrivChange, addCustomRole, _saveNewRole, deleteCustomRole,

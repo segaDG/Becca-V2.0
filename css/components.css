@@ -278,6 +278,13 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   color: var(--text-3); width: 15px; height: 15px;
 }
 .input-group .form-control { padding-left: 34px; }
+.input-group .input-toggle-btn {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; padding: 2px; cursor: pointer;
+  color: var(--text-3); display: flex; align-items: center;
+}
+.input-group .input-toggle-btn:hover { color: var(--text); }
+.input-group:has(.input-toggle-btn) .form-control { padding-right: 32px; }
 
 /* Checkbox & Radio */
 .form-check {
