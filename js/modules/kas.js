@@ -984,19 +984,21 @@ const KasModule = (() => {
     const row = _kas.find(r=>r.id===id);
     if (!row) return true;
 
+    const origStr = row._original || '{}';
+    const vals = _readRowFromDOM(id);
+
     // Baris baru yang masih kosong (nama belum diisi) saat mau exit/commit —
-    // discard, jangan simpan sampah ke DB. Berlaku untuk semua jalur keluar
-    // (outside-click, Enter, ganti baris, pindah tab), bukan cuma outside-click.
-    if (row._isNew && !(row.nama||'').trim()) {
+    // discard, jangan simpan sampah ke DB. Cek nilai LIVE dari DOM (vals),
+    // bukan row.nama yang masih versi lama sebelum di-assign di bawah —
+    // kalau pakai row.nama, baris yang baru saja diisi malah ikut terhapus
+    // karena row.nama belum ter-update saat guard ini jalan.
+    if (row._isNew && !(vals.nama||'').trim()) {
       _kas = _kas.filter(r => r.id !== id);
       DB.deleteKas(id).catch(() => {});
       const trEl = document.getElementById('ks-row-'+id);
       if (trEl) trEl.remove();
       return true;
     }
-
-    const origStr = row._original || '{}';
-    const vals = _readRowFromDOM(id);
 
     if (!skipValidation) {
       const _failV = (msg) => {
