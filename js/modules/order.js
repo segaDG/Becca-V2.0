@@ -472,7 +472,7 @@ const OrderModule = (() => {
         </div>`,
       footer: `
         <button class="btn btn-ghost" onclick="Modal.close('${mid}')">Tutup</button>
-        <button class="btn btn-secondary" onclick="OrderModule._resetCols()">Reset Default</button>`,
+        <button class="btn btn-warning" onclick="OrderModule._resetCols()">Reset Default</button>`,
     });
   }
 

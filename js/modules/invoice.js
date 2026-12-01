@@ -138,6 +138,27 @@ const InvoiceModule = (() => {
     } catch(e) { return 0; }
   }
 
+  /** Pb1/PPh23 breakdown — SATU-SATUNYA tempat hitung pajak invoice, dipakai
+   * oleh print, email, dan WA supaya totalnya tidak pernah berbeda-beda.
+   * Pb1 (10%) & PPh23 (2%) hanya diterapkan kalau customer-nya memang
+   * di-flag (c.pb1 / c.pph23) di master data — bukan diasumsikan selalu ada. */
+  function _taxBreakdown(inv) {
+    const subtotal = inv.total || 0;
+    let custData = null;
+    try {
+      const custs = _getCustomers();
+      custData = custs.find(x => x.nama === inv.customer)
+              || custs.find(x => x.customerId && String(x.customerId) === String(inv.customerId||''))
+              || null;
+    } catch(e) {}
+    const hasPb1   = !!custData?.pb1;
+    const hasPph23 = !!custData?.pph23;
+    const pb1   = hasPb1   ? Math.round(subtotal * 0.10) : 0;
+    const pph   = hasPph23 ? Math.round(subtotal * 0.02) : 0;
+    const grand = subtotal + pb1 - pph;
+    return { subtotal, hasPb1, hasPph23, pb1, pph, grand };
+  }
+
   /* ─── INIT ─── */
   // Konversi record dari becca_order_invoices ke format _invoices
   function _convertOrderInv(rec, idx) {
@@ -916,13 +937,10 @@ const InvoiceModule = (() => {
     // ini hanya merevisi nomor invoice + totals breakdown di shadow cache lokal,
     // TANPA menyentuh inv.total/afterPph/sisa — akibatnya setelah "Simpan Revisi"
     // rekap (page 1 cetak) sudah benar tapi invoice (page 2) & AR tetap menagih
-    // jumlah LAMA. Harus direkalkulasi bersamaan dengan nomor baru.
-    const custs    = _getCustomers();
-    const custData = custs.find(x => x.nama === inv.customer) || {};
+    // jumlah LAMA. Harus direkalkulasi bersamaan dengan nomor baru. Pajak dihitung
+    // via _taxBreakdown() — satu-satunya sumber kebenaran, dipakai juga oleh print/email/WA.
     const newSubtotal = _ORDER_COLS.reduce((s,col) => s + (newTotals[col.key]||0) * _custHarga(inv.customer, col.key), 0);
-    const newGrand = newSubtotal
-      + (custData.pb1   ? Math.round(newSubtotal*0.10) : 0)
-      - (custData.pph23 ? Math.round(newSubtotal*0.02) : 0);
+    const newGrand = _taxBreakdown({ customer: inv.customer, customerId: inv.customerId, total: newSubtotal }).grand;
 
     // Update totals di becca_order_invoices (shadow cache lokal — fallback cross-device)
     try {
@@ -1025,16 +1043,25 @@ const InvoiceModule = (() => {
     } catch(e){}
 
     const rp = n => n ? `Rp ${Number(n).toLocaleString('id')}` : '-';
-    const pb1  = Math.round((inv.total||0) * 0.10);
-    const pph  = Math.round((inv.total||0) * 0.02);
-    const grand = (inv.total||0) + pb1 - pph;
+    const tax = _taxBreakdown(inv);
+    const grand = tax.grand;
+    const taxLines = [];
+    if (tax.hasPb1)   taxLines.push(`Pb1 (10%)   : ${rp(tax.pb1)}`);
+    if (tax.hasPph23) taxLines.push(`PPh 23 (2%) : -${rp(tax.pph)}`);
+    const taxLinesStr = taxLines.length ? taxLines.join('\n') + '\n' : '';
 
     const periodeStr = orderRec
       ? (_fmtDate(orderRec.dari) + ' s/d ' + _fmtDate(orderRec.sampai))
       : (_fmtDate(inv.tglInvoice)||'');
 
-    // Email body — plain text ringkas
-    const emailBody = encodeURIComponent(
+    // Draft email (plain teks, TIDAK di-encode di sini) — disimpan di window
+    // supaya _doSendEmail tidak perlu merakit ulang teks dari parameter
+    // onclick terpisah (yang dulu rawan putus kalau nama customer punya
+    // tanda kutip), dan supaya body yang benar-benar dikirim SAMA dengan
+    // yang sudah dihitung di sini (termasuk breakdown pajak yang benar).
+    const emailSubject =
+      `Invoice #${inv.invoiceNum} — ${inv.customer} — Periode ${periodeStr}`;
+    const emailBody =
 `Yth. ${custPic||'Tim Finance'} - ${inv.customer},
 
 Bersama email ini kami sampaikan Invoice #${inv.invoiceNum} untuk layanan catering periode ${periodeStr}.
@@ -1046,9 +1073,7 @@ No. Invoice : ${inv.invoiceNum}
 Periode     : ${periodeStr}
 ─────────────────────────────
 Subtotal    : ${rp(inv.total)}
-Pb1 (10%)   : ${rp(pb1)}
-PPh 23 (2%) : -${rp(pph)}
-─────────────────────────────
+${taxLinesStr}─────────────────────────────
 TOTAL       : ${rp(grand)}
 ─────────────────────────────
 
@@ -1064,12 +1089,8 @@ Terima kasih atas kepercayaan Anda kepada kami.
 Hormat kami,
 PT. Boga Pangan Sentosa
 Telp: 0267-8407252 | admin@pangansentosa.com
-www.pangan.co.id`
-    );
-
-    const emailSubject = encodeURIComponent(
-      `Invoice #${inv.invoiceNum} — ${inv.customer} — Periode ${periodeStr}`
-    );
+www.pangan.co.id`;
+    window._beccaEmailDraft = { subject: emailSubject, body: emailBody };
 
     // Buka modal konfirmasi email
     const emailModalId = Utils.uid();
@@ -1112,7 +1133,7 @@ www.pangan.co.id`
         </div>`,
       footer: `
         <button class="btn btn-ghost" onclick="Modal.close('${emailModalId}')">Batal</button>
-        <button class="btn btn-primary" onclick="InvoiceModule._doSendEmail('${emailModalId}','${encodeURIComponent(inv.invoiceNum)}','${encodeURIComponent(inv.customer)}','${encodeURIComponent(periodeStr)}','${encodeURIComponent(rp(grand))}')">
+        <button class="btn btn-primary" onclick="InvoiceModule._doSendEmail('${emailModalId}')">
           ✉ Buka di Email
         </button>`
     });
@@ -1133,9 +1154,12 @@ www.pangan.co.id`
     } catch {}
 
     const rp = n => n ? `Rp ${Number(n).toLocaleString('id')}` : '-';
-    const pb1   = Math.round((inv.total||0) * 0.10);
-    const pph   = Math.round((inv.total||0) * 0.02);
-    const grand = (inv.total||0) + pb1 - pph;
+    const tax = _taxBreakdown(inv);
+    const grand = tax.grand;
+    const waTaxLines = [];
+    if (tax.hasPb1)   waTaxLines.push(`Pb1 (10%): ${rp(tax.pb1)}`);
+    if (tax.hasPph23) waTaxLines.push(`PPh 23 (2%): -${rp(tax.pph)}`);
+    const waTaxLinesStr = waTaxLines.length ? waTaxLines.join('\n') + '\n' : '';
     const periodeStr = orderRec
       ? (_fmtDate(orderRec.dari) + ' s/d ' + _fmtDate(orderRec.sampai))
       : (_fmtDate(inv.tglInvoice)||'');
@@ -1147,9 +1171,7 @@ Berikut invoice catering kami:
 *INVOICE #${inv.invoiceNum}*
 Periode: ${periodeStr}
 Subtotal: ${rp(inv.total)}
-Pb1 (10%): ${rp(pb1)}
-PPh 23 (2%): -${rp(pph)}
-*TOTAL: ${rp(grand)}*
+${waTaxLinesStr}*TOTAL: ${rp(grand)}*
 
 Pembayaran ditujukan ke:
 Bank Mandiri KC Karawang 17300
@@ -1175,32 +1197,15 @@ Terima kasih.
     }
   }
 
-  function _doSendEmail(modalId, invNumEnc, custEnc, periodeEnc, totalEnc) {
-    const to      = document.getElementById('email-to')?.value?.trim() || '';
-    const cc      = document.getElementById('email-cc')?.value?.trim() || '';
-    const invNum  = decodeURIComponent(invNumEnc);
-    const cust    = decodeURIComponent(custEnc);
-    const periode = decodeURIComponent(periodeEnc);
-    const total   = decodeURIComponent(totalEnc);
+  function _doSendEmail(modalId) {
+    const to    = document.getElementById('email-to')?.value?.trim() || '';
+    const cc    = document.getElementById('email-cc')?.value?.trim() || '';
+    const draft = window._beccaEmailDraft;
+    if (!draft) { Modal.close(modalId); return; }
+    delete window._beccaEmailDraft;
 
-    const subject = encodeURIComponent(`Invoice #${invNum} — ${cust} — Periode ${periode}`);
-    const body    = encodeURIComponent(
-`Yth. Tim Finance - ${cust},
-
-Bersama email ini kami sampaikan Invoice #${invNum} untuk layanan catering periode ${periode}.
-
-Total Tagihan : ${total}
-No. Invoice   : ${invNum}
-
-Mohon lakukan pembayaran dalam 45 hari ke:
-Bank Mandiri No. Rek 173-00-0153197-0 a/n PT. Boga Pangan Sentosa
-Cantumkan nomor invoice pada keterangan transfer.
-
-Terima kasih.
-
-PT. Boga Pangan Sentosa
-Telp: 0267-8407252 | admin@pangansentosa.com`
-    );
+    const subject = encodeURIComponent(draft.subject);
+    const body    = encodeURIComponent(draft.body);
 
     let mailto = `mailto:${to}?subject=${subject}&body=${body}`;
     if (cc) mailto += `&cc=${encodeURIComponent(cc)}`;
@@ -1249,21 +1254,14 @@ Telp: 0267-8407252 | admin@pangansentosa.com`
 
     // Lookup harga + pajak per customer dari becca_customers
     const _getHarga = key => _custHarga(inv.customer, key);
-    const _custData = (() => {
-      try {
-        const custs = _getCustomers();
-        return custs.find(x => x.nama === inv.customer)
-            || custs.find(x => x.customerId && String(x.customerId) === String(inv.customerId||''))
-            || null;
-      } catch(e){ return null; }
-    })();
-    const hasPb1    = !!_custData?.pb1;
-    const hasPph23  = !!_custData?.pph23;
+    const tax = _taxBreakdown(inv);
+    const hasPb1    = tax.hasPb1;
+    const hasPph23  = tax.hasPph23;
     const pb1Rate   = 0.10, pph23Rate = 0.02;
-    const subtotal  = inv.total || 0;
-    const pb1Tax    = hasPb1   ? Math.round(subtotal * pb1Rate)   : 0;
-    const pphTax    = hasPph23 ? Math.round(subtotal * pph23Rate) : 0;
-    const grandTotal = subtotal + pb1Tax - pphTax;
+    const subtotal  = tax.subtotal;
+    const pb1Tax    = tax.pb1;
+    const pphTax    = tax.pph;
+    const grandTotal = tax.grand;
 
     const coHeader = (docTitle, docNum) => `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:10px;border-bottom:3px solid ${C.NAVY};margin-bottom:0">
@@ -2006,11 +2004,12 @@ Telp: 0267-8407252 | admin@pangansentosa.com`
     invRecs.push({nomor, customer:cust, dari, sampai, invoiceDate:invDate, orderCount:list.length, orderIds:ids, totals:tots});
     localStorage.setItem('becca_order_invoices', JSON.stringify(invRecs));
 
-    // Hitung subtotal + pajak dari becca_customers
+    // Hitung subtotal + pajak dari becca_customers (via _taxBreakdown — satu-satunya
+    // sumber kebenaran, dipakai juga oleh print/email/WA/reviseInv)
     const custs = _getCustomers();
     const c = custs.find(x => x.nama === cust) || {};
     const subtotal = _ORDER_COLS.reduce((s,col) => s + (tots[col.key]||0) * _custHarga(cust, col.key), 0);
-    const grand = subtotal + (c.pb1 ? Math.round(subtotal*0.10) : 0) - (c.pph23 ? Math.round(subtotal*0.02) : 0);
+    const grand = _taxBreakdown({ customer: cust, customerId: c.customerId, total: subtotal }).grand;
 
     // Buat object invoice
     const invObj = {
