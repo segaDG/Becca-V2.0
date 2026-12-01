@@ -26,6 +26,24 @@ const EmployeeModule = (() => {
   let _lbFilterTo    = '';
   let _selectedEmpId = null;  // for card view
 
+  /** Urutkan array log terbaru-dulu. Dipakai di SEMUA tempat yang menampilkan
+   *  _logs (Logbook, Employee Card grid, Employee Card detail) — jangan
+   *  duplikasi logika sort ini lagi di tempat lain. Tie-break pakai index
+   *  ASLI (posisi sebelum di-sort) karena localeCompare tanggal yang SAMA
+   *  dianggap "setara" oleh stable sort — tanpa tie-break ini, entri yang
+   *  baru di-push ke _logs tetap nyangkut di bawah grup tanggalnya sendiri
+   *  (ini bug yang dilaporkan berkali-kali malam ini, sudah dibuktikan via
+   *  tests/logbook-sort.test.js). */
+  function _sortLogsNewest(arr) {
+    return arr
+      .map((l, idx) => ({ l, idx }))
+      .sort((a, b) => {
+        const dateCmp = (b.l.tanggal||b.l.tgl||'').localeCompare(a.l.tanggal||a.l.tgl||'');
+        return dateCmp !== 0 ? dateCmp : b.idx - a.idx;
+      })
+      .map(x => x.l);
+  }
+
   // Absensi state
   let _absensi  = [];
   let _absMonth = new Date().getMonth() + 1;
@@ -108,8 +126,7 @@ const EmployeeModule = (() => {
       DB.getEmpAbsensi().catch(()=>[]),
       DB.getEmpPayroll().catch(()=>[]),
     ]);
-    _employees = freshEmp; _logs = freshLogs; _absensi = freshAbs; _payroll = freshPay;
-    _logs.sort((a,b)=>((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||'')));
+    _employees = freshEmp; _logs = _sortLogsNewest(freshLogs); _absensi = freshAbs; _payroll = freshPay;
     _logs.forEach(l => _lbLocked.add(l.id));
     _lbSaveLocks();
     if (window.FaceAttendanceModule) FaceAttendanceModule.init(_employees, _absensi);
@@ -481,7 +498,7 @@ const EmployeeModule = (() => {
       : ['Kontrak','CONTRACT','Percobaan'].includes(emp.status)?'var(--warning)'
       : ['RESIGN','Resign'].includes(emp.status)?'var(--danger)'
       : 'var(--text-3)';
-    const empLogs    = _logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama))).sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')).slice(0,3);
+    const empLogs    = _sortLogsNewest(_logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama)))).slice(0,3);
     const canEdit    = Auth.can('employee','edit');
     const canFinance = Auth.can('emp_finance','view');
 
@@ -547,7 +564,7 @@ const EmployeeModule = (() => {
   }
 
   function _renderSingleCard(el, emp) {
-    const empLogs = _logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama))).sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||''));
+    const empLogs = _sortLogsNewest(_logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama))));
     const canEdit    = Auth.can('employee','edit');
     const canFinance = Auth.can('emp_finance','view');
     const statusColor = ['AKTIF','ACTIVE','Active','Tetap'].includes(emp.status)?'var(--success)'
@@ -834,17 +851,7 @@ const EmployeeModule = (() => {
     // baru (ditambahkan ke akhir _logs) cuma kelihatan kalau user klik
     // "Re-arrange" manual, kalau tidak bisa "nyasar" ke halaman pagination
     // lain dan terlihat seperti tidak pernah tersimpan padahal datanya ada.
-    // Tie-breaker pakai posisi index asli (bukan cuma tanggal) — localeCompare
-    // menganggap tanggal yang SAMA itu "setara" dan tidak menukar urutannya
-    // (stable sort), jadi entri yg baru di-push ke akhir array tetap di
-    // bawah grup tanggalnya sendiri kalau cuma dibandingkan tanggal saja.
-    logs = logs
-      .map((l, idx) => ({ l, idx }))
-      .sort((a, b) => {
-        const dateCmp = (b.l.tanggal||b.l.tgl||'').localeCompare(a.l.tanggal||a.l.tgl||'');
-        return dateCmp !== 0 ? dateCmp : b.idx - a.idx;
-      })
-      .map(x => x.l);
+    logs = _sortLogsNewest(logs);
 
     if (!logs.length) return `<tr><td colspan="${cols}" style="text-align:center;padding:40px;color:var(--text-3)">Belum ada log</td></tr>`;
 
@@ -1899,7 +1906,7 @@ const EmployeeModule = (() => {
                 <th style="padding:5px 8px;text-align:right;color:var(--success)">Bayar</th>
               </tr></thead>
               <tbody>
-                ${empLogs.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')).map(ll=>`
+                ${_sortLogsNewest(empLogs).map(ll=>`
                   <tr style="background:${ll.id===logId?'rgba(99,102,241,.08)':''}">
                     <td style="padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${ll.tgl?ll.tgl.split('-').reverse().join('/'):'-'}</td>
                     <td style="padding:5px 8px;border-bottom:1px solid var(--border)">${ll.ket||'-'}</td>
@@ -3258,7 +3265,7 @@ const EmployeeModule = (() => {
     if (prev) prev.innerHTML = '<img loading="lazy" decoding="async" src="'+dataUrl+'" alt="Pratinjau foto KTP" style="width:100%;height:80px;object-fit:cover;border-radius:4px">';
   }
 
-  function reArrangeLb() { _logs.sort((a,b)=>((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||''))); renderLogbook(); Notify.success('Data diurutkan berdasarkan tanggal'); }
+  function reArrangeLb() { _logs = _sortLogsNewest(_logs); renderLogbook(); Notify.success('Data diurutkan berdasarkan tanggal'); }
 
   return {
     init, switchTab, renderData, renderCard, renderLogbook, renderArsip, _deleteEmpFromArsip, reArrangeLb,
