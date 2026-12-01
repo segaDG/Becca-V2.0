@@ -176,50 +176,45 @@ const DailyOrderModule = (() => {
     return out.sort((a,b) => b.total - a.total);
   }
 
-  /* Revenue = Σ(qty × harga customer) per shift */
-  function _calcRevenue(date, shift) {
+  /* Revenue = Σ(qty × harga customer) per shift — SATU pass per tanggal untuk
+     SEMUA shift sekaligus (bukan 1 pass per shift). _htmlFormProduksi() butuh
+     revenue utk shift aktif DAN utk 6 shift (card "Total Hari Ini"), yang dulu
+     berarti _calcRevenue dipanggil 7× per render — masing-masing scan ulang
+     seluruh _orders hari itu + resolve customer per order. Sekarang cukup 1×. */
+  function _calcAllShiftRevenue(date) {
+    const result = {S1:0, S2:0, SNK1:0, SNK2:0, SNK3:0, SNK4:0};
     const dayOrds = _orders.filter(o => o.tglOrder === date);
-    let total = 0;
     dayOrds.forEach(o => {
       const resolved = _resolveName(o.namaPerusahaan);
       const c = _customers.find(x => (x.nama||'').toLowerCase() === (resolved||'').toLowerCase()) || {};
-      let gross = 0;
-      let qty = 0;
-      if (shift === 'S1') {
-        gross += _n(o.breakfast) * _n(c.hargaBreakfast || c.hargaShift1);
-        gross += _n(o.shift1)   * _n(c.hargaShift1);
-        gross += _n(o.spare1)   * _n(c.hargaSpare1);
-        gross += _n(o.ot1)      * _n(c.hargaOT1 || c.hargaShift1);
-        qty = _n(o.breakfast) + _n(o.shift1) + _n(o.spare1) + _n(o.ot1);
-      } else if (shift === 'S2') {
-        gross += _n(o.shift2)   * _n(c.hargaShift2);
-        gross += _n(o.spare2)   * _n(c.hargaSpare2);
-        gross += _n(o.ot2)      * _n(c.hargaOT2 || c.hargaShift2);
-        gross += _n(o.shift3)   * _n(c.hargaShift3);
-        gross += _n(o.spare3)   * _n(c.hargaSpare3);
-        gross += _n(o.ot3)      * _n(c.hargaOT3 || c.hargaShift3);
-        qty = _n(o.shift2) + _n(o.spare2) + _n(o.ot2) + _n(o.shift3) + _n(o.spare3) + _n(o.ot3);
-      } else if (shift === 'SNK1') {
-        gross += _n(o.snack1)   * _n(c.hargaSnack1);
-        qty = _n(o.snack1);
-      } else if (shift === 'SNK2') {
-        gross += _n(o.snack2)   * _n(c.hargaSnack2);
-        qty = _n(o.snack2);
-      } else if (shift === 'SNK3') {
-        gross += _n(o.snack3)   * _n(c.hargaSnack3);
-        qty = _n(o.snack3);
-      } else if (shift === 'SNK4') {
-        gross += _n(o.snackBerat) * _n(c.hargaSnackBerat);
-        qty = _n(o.snackBerat);
-      }
-      // Potongan: PPH23 semua shift, biaya box & lainnya hanya meal shifts (bukan snack)
-      const isSnkShift = shift==='SNK1'||shift==='SNK2'||shift==='SNK3'||shift==='SNK4';
-      const pphDed   = c.pph23 ? Math.round(gross * 0.02) : 0;
-      const boxDed   = isSnkShift ? 0 : _n(c.biayaBox) * qty;
-      const otherDed = isSnkShift ? 0 : _n(c.biayaLainnya) * qty;
-      total += gross - pphDed - boxDed - otherDed;
+      const pph = (gross) => c.pph23 ? Math.round(gross * 0.02) : 0;
+
+      let g1 = _n(o.breakfast) * _n(c.hargaBreakfast || c.hargaShift1)
+             + _n(o.shift1)    * _n(c.hargaShift1)
+             + _n(o.spare1)    * _n(c.hargaSpare1)
+             + _n(o.ot1)       * _n(c.hargaOT1 || c.hargaShift1);
+      const q1 = _n(o.breakfast) + _n(o.shift1) + _n(o.spare1) + _n(o.ot1);
+      result.S1 += g1 - pph(g1) - _n(c.biayaBox)*q1 - _n(c.biayaLainnya)*q1;
+
+      let g2 = _n(o.shift2) * _n(c.hargaShift2)
+             + _n(o.spare2) * _n(c.hargaSpare2)
+             + _n(o.ot2)    * _n(c.hargaOT2 || c.hargaShift2)
+             + _n(o.shift3) * _n(c.hargaShift3)
+             + _n(o.spare3) * _n(c.hargaSpare3)
+             + _n(o.ot3)    * _n(c.hargaOT3 || c.hargaShift3);
+      const q2 = _n(o.shift2) + _n(o.spare2) + _n(o.ot2) + _n(o.shift3) + _n(o.spare3) + _n(o.ot3);
+      result.S2 += g2 - pph(g2) - _n(c.biayaBox)*q2 - _n(c.biayaLainnya)*q2;
+
+      // Snack shifts: hanya PPH23, tanpa biaya box & lainnya
+      const g_snk1 = _n(o.snack1) * _n(c.hargaSnack1);     result.SNK1 += g_snk1 - pph(g_snk1);
+      const g_snk2 = _n(o.snack2) * _n(c.hargaSnack2);     result.SNK2 += g_snk2 - pph(g_snk2);
+      const g_snk3 = _n(o.snack3) * _n(c.hargaSnack3);     result.SNK3 += g_snk3 - pph(g_snk3);
+      const g_snk4 = _n(o.snackBerat) * _n(c.hargaSnackBerat); result.SNK4 += g_snk4 - pph(g_snk4);
     });
-    return total;
+    return result;
+  }
+  function _calcRevenue(date, shift) {
+    return _calcAllShiftRevenue(date)[shift] || 0;
   }
 
   /* ─── INIT ─── */
@@ -316,7 +311,10 @@ const DailyOrderModule = (() => {
       // Auto-scroll date strip to selected date
       requestAnimationFrame(() => {
         const strip = document.getElementById('do-date-scroll');
-        const sel = strip?.querySelector('button[style*="border:2px solid #374151"]');
+        // data-selected (bukan string-match ke inline style) — border color/
+        // format bisa berubah kapan saja saat styling di-edit, dan kalau itu
+        // terjadi auto-scroll ini akan diam-diam berhenti bekerja tanpa error.
+        const sel = strip?.querySelector('button[data-selected="1"]');
         if (sel && strip) sel.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
       });
       _renderRejectedCards();
@@ -365,7 +363,11 @@ const DailyOrderModule = (() => {
     const _savedFcp  = form?.foodCostPct;
     const fcp        = (_savedFcp != null && !(_savedFcp === _DEFAULT_FCP && _isSnack(_shift)))
                        ? _n(_savedFcp) : _defaultFcp(_shift);
-    const revenue    = _calcRevenue(_date, _shift);
+    // 1 pass untuk revenue SEMUA shift tanggal ini — dipakai utk shift aktif
+    // (revenue) DAN utk card "Total Hari Ini" (totBudget, 6 shift) sekaligus,
+    // supaya tidak scan ulang _orders 7× per render (lihat _calcAllShiftRevenue).
+    const _allRev    = _calcAllShiftRevenue(_date);
+    const revenue    = _allRev[_shift] || 0;
     const budgetVal  = revenue > 0 ? revenue * fcp / 100 : _n(form?.budgetBelanja);
     const budgetOk   = budgetVal <= 0 || totalEst <= budgetVal;
     // Persist computed budget agar bisa diakses dari modul lain (inventory sync)
@@ -379,7 +381,7 @@ const DailyOrderModule = (() => {
     const formSNK3   = _forms.find(f => f.tanggal === _date && f.shift === 'SNK3');
     const formSNK4   = _forms.find(f => f.tanggal === _date && f.shift === 'SNK4');
     const _fcpRev = (frm, sh) => {
-      const rev = _calcRevenue(_date, sh);
+      const rev = _allRev[sh] || 0;
       const fcp = (frm?.foodCostPct != null ? _n(frm.foodCostPct) : _defaultFcp(sh));
       return rev > 0 ? rev * fcp / 100 : _n(frm?.budgetBelanja);
     };
@@ -420,7 +422,7 @@ const DailyOrderModule = (() => {
       else if (hasS1)          { bg='#f59e0b'; col='#fff'; dayCol='rgba(255,255,255,.7)'; }
       else if (hasS2)          { bg='#f97316'; col='#fff'; dayCol='rgba(255,255,255,.7)'; }
       if (isSun && !hasS1 && !hasS2) { col='#ef4444'; dayCol='#ef4444'; }
-      return `<button onclick="DailyOrderModule.setDate('${dateStr}')"
+      return `<button onclick="DailyOrderModule.setDate('${dateStr}')" ${sel?'data-selected="1"':''}
         title="${dateStr}" style="width:${cW}px;height:${cH}px;flex-shrink:0;border-radius:6px;
         border:2px solid ${sel?'#374151':'transparent'};
         background:${bg};cursor:pointer;display:flex;flex-direction:column;
@@ -2789,7 +2791,7 @@ const DailyOrderModule = (() => {
         const sel = _date === date && _shift === evt.shift;
         const d = parseInt(date.slice(8));
         const label = _eventLabel(evt.shift);
-        return `<button onclick="DailyOrderModule.setDate('${date}');DailyOrderModule.setShift('${evt.shift}')"
+        return `<button onclick="DailyOrderModule.setDate('${date}');DailyOrderModule.setShift('${evt.shift}')" ${sel?'data-selected="1"':''}
           title="${Utils.esc(date + ' ' + label + ': ' + (evt.evtCustomer||'Event'))}"
           style="width:${sel?33:28}px;height:${sel?44:36}px;flex-shrink:0;border-radius:6px;
           border:2px solid ${sel?'#374151':'transparent'};
