@@ -181,16 +181,23 @@ const CustomerModule = (() => {
       if (_phantomIds.size) _data = _data.filter(c => !_phantomIds.has(c.id));
     }
 
-    // De-duplicate: DISPLAY only (tidak hapus dari DB)
+    // De-duplicate: DISPLAY only (tidak hapus dari DB). Pakai forEach + Set
+    // (bukan filter langsung) karena filter() tidak bisa "membatalkan" true
+    // yang sudah diputuskan untuk item SEBELUMNYA — kalau duplikat PERTAMA
+    // belum punya customerId dan duplikat KEDUA punya, versi lama cuma
+    // menukar mana yang disimpan di _seen tanpa benar-benar menghapus yang
+    // pertama dari _data, jadi dua baris duplikat tetap tampil berdua.
     const _seen = {};
-    _data = _data.filter(c => {
-      if (c.parentId) return true; // bagian sudah didedup di atas
+    const _dupToRemove = new Set();
+    _data.forEach(c => {
+      if (c.parentId) return; // bagian sudah didedup di atas
       const key = (c.nama.trim() + '||' + (c.namaShort||'')).toLowerCase();
-      if (!_seen[key]) { _seen[key] = c; return true; }
       const existing = _seen[key];
-      if (!existing.customerId && c.customerId) { _seen[key] = c; return true; }
-      return false;
+      if (!existing) { _seen[key] = c; return; }
+      if (!existing.customerId && c.customerId) { _dupToRemove.add(existing.id); _seen[key] = c; }
+      else { _dupToRemove.add(c.id); }
     });
+    if (_dupToRemove.size) _data = _data.filter(c => !_dupToRemove.has(c.id));
 
     // Migrate: set pb1/pph23 for known customers if not yet set
     const _TAX_BY_NAME = {
