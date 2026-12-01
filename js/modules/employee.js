@@ -346,17 +346,17 @@ const EmployeeModule = (() => {
                       ${_empAvatar(emp, 32)}
                       <div>
                         <div style="display:flex;align-items:center;gap:5px">
-                          <span style="font-weight:600">${emp.nama||''}</span>
+                          <span style="font-weight:600">${Utils.esc(emp.nama||'')}</span>
                           ${emp.ktpUrl ? `<span title="KTP tersedia" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;background:rgba(16,185,129,.12);color:#10b981;border:1px solid rgba(16,185,129,.25);flex-shrink:0">🪪 KTP</span>` : ''}
                           ${emp.faceDescriptors?.length ? `<span title="Wajah terdaftar" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;background:rgba(99,102,241,.12);color:#6366f1;border:1px solid rgba(99,102,241,.25);flex-shrink:0">📷 Face</span>` : ''}
                         </div>
-                        ${emp.noHp ? `<div class="text-small text-muted">${emp.noHp}</div>` : ''}
+                        ${emp.noHp ? `<div class="text-small text-muted">${Utils.esc(emp.noHp)}</div>` : ''}
                       </div>
                     </div>
                   </td>
-                  <td class="text-muted text-small">${emp.nik||emp.nip||'-'}</td>
-                  <td>${emp.jabatan||'-'}</td>
-                  <td><span class="badge badge-neutral">${emp.divisi||emp.departemen||'-'}</span></td>
+                  <td class="text-muted text-small">${Utils.esc(emp.nik||emp.nip||'-')}</td>
+                  <td>${Utils.esc(emp.jabatan||'-')}</td>
+                  <td><span class="badge badge-neutral">${Utils.esc(emp.divisi||emp.departemen||'-')}</span></td>
                   <td onclick="event.stopPropagation()">${_statusDropdown(emp)}</td>
                   <td onclick="event.stopPropagation()">${emp.grupGajian
                     ? `<span style="padding:2px 8px;border-radius:4px;background:rgba(99,102,241,.12);color:var(--primary-h);border:1px solid rgba(99,102,241,.3);font-size:11px;font-weight:700">Tgl ${emp.grupGajian}</span>`
@@ -513,8 +513,8 @@ const EmployeeModule = (() => {
                   display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border)">
         ${_empAvatar(emp, 52)}
         <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:15px;color:var(--heading);margin-bottom:2px">${emp.nama||''}</div>
-          <div style="font-size:12px;color:var(--text-3)">${emp.jabatan||''} ${emp.departemen?'· '+emp.departemen:''}</div>
+          <div style="font-weight:700;font-size:15px;color:var(--heading);margin-bottom:2px">${Utils.esc(emp.nama||'')}</div>
+          <div style="font-size:12px;color:var(--text-3)">${Utils.esc(emp.jabatan||'')} ${emp.departemen?'· '+Utils.esc(emp.departemen):''}</div>
           <div style="margin-top:4px">
             <span style="font-size:10px;padding:2px 7px;border-radius:3px;font-weight:600;
               background:${statusColor}18;color:${statusColor};border:1px solid ${statusColor}30">${emp.status||'-'}</span>
@@ -527,7 +527,7 @@ const EmployeeModule = (() => {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
           ${[
             {l:'NIK',        v:emp.nik||emp.nip||'-'},
-            {l:'No. HP',     v:emp.noHp||'-'},
+            {l:'No. HP',     v:Utils.esc(emp.noHp||'-')},
             {l:'Tgl Join',   v:_fmtTgl(emp.tglJoin||emp.tgl_join||emp.tglMasuk)},
             ...(canFinance ? [
               {l:'Gaji Pokok',  v:(emp.gajiPokok||emp.gaji)?Utils.formatRupiah(emp.gajiPokok||emp.gaji):'-'},
@@ -547,7 +547,7 @@ const EmployeeModule = (() => {
             <div style="font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Log Terbaru</div>
             ${empLogs.map(l=>`
               <div style="font-size:11px;color:var(--text-2);padding:3px 0;border-bottom:1px solid rgba(var(--border),0.5)">
-                <span style="color:var(--text-3)">${l.tgl||''}</span> · ${l.keterangan||l.ket||l.catatan||'-'}
+                <span style="color:var(--text-3)">${l.tgl||''}</span> · ${Utils.esc(l.keterangan||l.ket||l.catatan||'-')}
               </div>`).join('')}
           </div>` : ''}
       </div>
@@ -586,8 +586,8 @@ const EmployeeModule = (() => {
             <div style="margin:0 auto 12px;display:flex;justify-content:center">
               ${_empAvatar(emp, 72)}
             </div>
-            <div style="font-size:18px;font-weight:700;color:var(--heading)">${emp.nama||''}</div>
-            <div style="font-size:13px;color:var(--text-3);margin-top:4px">${emp.jabatan||''}</div>
+            <div style="font-size:18px;font-weight:700;color:var(--heading)">${Utils.esc(emp.nama||'')}</div>
+            <div style="font-size:13px;color:var(--text-3);margin-top:4px">${Utils.esc(emp.jabatan||'')}</div>
             <div style="margin-top:8px">
               <span style="font-size:11px;padding:3px 10px;border-radius:4px;font-weight:600;
                 background:${statusColor}18;color:${statusColor};border:1px solid ${statusColor}30">
@@ -599,9 +599,9 @@ const EmployeeModule = (() => {
             ${[
               {l:'NIK',         v:emp.nik||emp.nip||'-'},
               {l:'Panggilan',   v:emp.panggilan||'-'},
-              {l:'Divisi',      v:emp.divisi||emp.departemen||'-'},
+              {l:'Divisi',      v:Utils.esc(emp.divisi||emp.departemen||'-')},
               {l:'Jabatan',     v:emp.jabatan||'-'},
-              {l:'No. HP',      v:emp.noHp||'-'},
+              {l:'No. HP',      v:Utils.esc(emp.noHp||'-')},
               {l:'Tgl Lahir',   v:emp.tglLahir||'-'},
               {l:'Tempat Lahir',v:emp.tempatLahir||'-'},
               {l:'Agama',       v:emp.agama||'-'},
@@ -676,7 +676,7 @@ const EmployeeModule = (() => {
                     const konf   = l.konfirmasi==='CONFIRMED'?'<span class="badge badge-success" style="font-size:10px">\u2713</span>':'<span class="badge badge-neutral" style="font-size:10px">\u2014</span>';
                     return `<tr>
                       <td style="white-space:nowrap;color:var(--text-2)">${tglFmt||'-'}</td>
-                      <td>${l.keterangan||l.ket||l.catatan||'-'}</td>
+                      <td>${Utils.esc(l.keterangan||l.ket||l.catatan||'-')}</td>
                       <td class="num" style="font-family:var(--font-mono);color:${hutang>0?'var(--danger)':'var(--text-3)'};font-weight:${hutang>0?600:400}">${hutang>0?Utils.formatRupiah(hutang):'-'}</td>
                       <td class="num" style="font-family:var(--font-mono);color:${bayar>0?'var(--success)':'var(--text-3)'};font-weight:${bayar>0?600:400}">${bayar>0?Utils.formatRupiah(bayar):'-'}</td>
                       <td style="text-align:center">${konf}</td>
@@ -912,12 +912,12 @@ const EmployeeModule = (() => {
               <td>
                 <div style="display:flex;align-items:center;gap:8px">
                   ${_empAvatar(emp,28)}
-                  <span style="font-weight:600">${emp.nama}</span>
+                  <span style="font-weight:600">${Utils.esc(emp.nama)}</span>
                 </div>
               </td>
-              <td class="text-muted">${emp.nik||emp.nip||'-'}</td>
-              <td>${emp.jabatan||'-'}</td>
-              <td><span class="badge badge-neutral">${emp.divisi||emp.departemen||'-'}</span></td>
+              <td class="text-muted">${Utils.esc(emp.nik||emp.nip||'-')}</td>
+              <td>${Utils.esc(emp.jabatan||'-')}</td>
+              <td><span class="badge badge-neutral">${Utils.esc(emp.divisi||emp.departemen||'-')}</span></td>
               <td onclick="event.stopPropagation()">${_statusDropdown(emp)}</td>
               ${Auth.can('employee','edit')?`<td onclick="event.stopPropagation()">
                 <div style="display:flex;gap:4px;align-items:center">
@@ -941,7 +941,7 @@ const EmployeeModule = (() => {
     if (!emp) return;
     const ok = await Modal.confirm({
       title: 'Hapus Karyawan?',
-      message: `Data <strong>${emp.nama}</strong> akan dihapus permanen dari sistem dan tidak bisa dikembalikan.`,
+      message: `Data <strong>${Utils.esc(emp.nama)}</strong> akan dihapus permanen dari sistem dan tidak bisa dikembalikan.`,
       danger: true,
       confirmText: 'Hapus Permanen'
     });
@@ -1000,30 +1000,30 @@ const EmployeeModule = (() => {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Nama Lengkap <span class="req">*</span></label>
-            <input name="nama" class="form-control" value="${d.nama||''}" required>
+            <input name="nama" class="form-control" value="${Utils.esc(d.nama||'')}" required>
           </div>
           <div class="form-group">
             <label class="form-label">NIP</label>
-            <input name="nip" class="form-control" value="${d.nip||''}">
+            <input name="nip" class="form-control" value="${Utils.esc(d.nip||'')}">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Jabatan</label>
-            <input name="jabatan" class="form-control" value="${d.jabatan||''}">
+            <input name="jabatan" class="form-control" value="${Utils.esc(d.jabatan||'')}">
           </div>
           <div class="form-group">
             <label class="form-label">Divisi / Departemen</label>
-            <input name="departemen" class="form-control" value="${d.departemen||d.divisi||''}" list="dept-list-${mid}" autocomplete="off" placeholder="Pilih atau ketik divisi...">
+            <input name="departemen" class="form-control" value="${Utils.esc(d.departemen||d.divisi||'')}" list="dept-list-${mid}" autocomplete="off" placeholder="Pilih atau ketik divisi...">
             <datalist id="dept-list-${mid}">
-              ${[...new Set(_employees.map(e=>e.divisi||e.departemen).filter(Boolean))].sort().map(div=>`<option value="${div}">`).join('')}
+              ${[...new Set(_employees.map(e=>e.divisi||e.departemen).filter(Boolean))].sort().map(div=>`<option value="${Utils.esc(div)}">`).join('')}
             </datalist>
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">No. HP</label>
-            <input name="noHp" class="form-control" value="${d.noHp||''}">
+            <input name="noHp" class="form-control" value="${Utils.esc(d.noHp||'')}">
           </div>
           <div class="form-group">
             <label class="form-label">Status</label>
@@ -1060,7 +1060,7 @@ const EmployeeModule = (() => {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">No. Rekening</label>
-            <input name="noRek" class="form-control" value="${d.noRek||''}">
+            <input name="noRek" class="form-control" value="${Utils.esc(d.noRek||'')}">
           </div>
         </div>
         <div class="form-row">
@@ -1071,7 +1071,7 @@ const EmployeeModule = (() => {
         </div>
         <div class="form-group">
           <label class="form-label">Alamat</label>
-          <input name="alamat" class="form-control" value="${d.alamat||''}">
+          <input name="alamat" class="form-control" value="${Utils.esc(d.alamat||'')}">
         </div>
       </form>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
@@ -1130,7 +1130,7 @@ const EmployeeModule = (() => {
     const log  = editId ? _logs.find(l=>l.id===editId) : {};
     const d    = log || {};
     const empOpts = _employees.filter(e=>e.status!=='Arsip')
-      .map(e=>`<option value="${e.id}" ${(d.employeeId||preEmpId)===e.id?'selected':''}>${e.nama}</option>`).join('');
+      .map(e=>`<option value="${e.id}" ${(d.employeeId||preEmpId)===e.id?'selected':''}>${Utils.esc(e.nama)}</option>`).join('');
     const mid  = Utils.uid();
     Modal.open({ id: mid,
       title: editId ? 'Edit Log' : 'Tambah Log',
@@ -1155,7 +1155,7 @@ const EmployeeModule = (() => {
         </div>
         <div class="form-group">
           <label class="form-label">Catatan</label>
-          <textarea name="catatan" class="form-control" rows="3">${d.catatan||''}</textarea>
+          <textarea name="catatan" class="form-control" rows="3">${Utils.esc(d.catatan||'')}</textarea>
         </div>
       </form>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
@@ -1494,9 +1494,9 @@ const EmployeeModule = (() => {
       style="cursor:pointer"
       onclick="${isLocked?`EmployeeModule._showLogDetail('${l.id}')`:`EmployeeModule._lbStartEdit('${l.id}')`}">
       <td style="white-space:nowrap;color:var(--text-2)">${tglFmt}</td>
-      <td style="font-weight:600">${l.nama||'-'}</td>
-      <td style="color:var(--text-2)">${l.keterangan||l.ket||'-'}</td>
-      <td style="color:var(--text-3);font-size:11px">${l.pj||'-'}</td>
+      <td style="font-weight:600">${Utils.esc(l.nama||'-')}</td>
+      <td style="color:var(--text-2)">${Utils.esc(l.keterangan||l.ket||'-')}</td>
+      <td style="color:var(--text-3);font-size:11px">${Utils.esc(l.pj||'-')}</td>
       <td class="num" style="font-family:var(--font-mono);color:${hutang>0?'var(--danger)':'var(--text-3)'};font-weight:${hutang>0?600:400}">${hutang>0?Utils.formatRupiah(hutang):'-'}</td>
       <td class="num" style="font-family:var(--font-mono);color:${bayar>0?'var(--success)':'var(--text-3)'};font-weight:${bayar>0?600:400}">${bayar>0?Utils.formatRupiah(bayar):'-'}</td>
       <td style="text-align:center">${konfBadge}</td>
@@ -1518,7 +1518,7 @@ const EmployeeModule = (() => {
     const MONTHS = ['1','2','3','4','5','6','7','8','9','10','11','12'];
     const BULAN_LABEL = {1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'Mei',6:'Jun',7:'Jul',8:'Ags',9:'Sep',10:'Okt',11:'Nov',12:'Des'};
     const allNamas = [...new Set(_employees.map(e=>e.nama).filter(Boolean))].sort();
-    const namaOpts = allNamas.map(n=>`<option value="${n}" ${l.nama===n?'selected':''}>${n}</option>`).join('');
+    const namaOpts = allNamas.map(n=>`<option value="${Utils.esc(n)}" ${l.nama===n?'selected':''}>${Utils.esc(n)}</option>`).join('');
     const bulanOpts = MONTHS.map(m=>`<option value="${m}" ${String(l.bulan)===m?'selected':''}>${BULAN_LABEL[m]}</option>`).join('');
     const inp = (field, val, type='text', extra='') =>
       `<input data-f="${field}" type="${type}" value="${val||''}" ${extra}
@@ -1530,7 +1530,7 @@ const EmployeeModule = (() => {
       <td>${inp('tgl', l.tgl||'', 'date')}</td>
       <td>
         <select data-f="nama" style="width:100%;border:none;outline:none;background:transparent;padding:0 4px;font-size:12px">
-          <option value="${l.nama||''}">${l.nama||'Pilih...'}</option>
+          <option value="${Utils.esc(l.nama||'')}">${Utils.esc(l.nama||'Pilih...')}</option>
           ${namaOpts}
         </select>
       </td>
@@ -1673,8 +1673,8 @@ const EmployeeModule = (() => {
           <div style="display:flex;align-items:center;gap:10px">
             ${_empAvatar(emp, 32)}
             <div>
-              <div style="font-weight:600">${emp.nama||''}</div>
-              ${emp.noHp ? `<div class="text-small text-muted">${emp.noHp}</div>` : ''}
+              <div style="font-weight:600">${Utils.esc(emp.nama||'')}</div>
+              ${emp.noHp ? `<div class="text-small text-muted">${Utils.esc(emp.noHp)}</div>` : ''}
               ${(() => {
                 const hasFace = emp.faceDescriptors?.length > 0 || (window.FaceAttendanceModule && FaceAttendanceModule.getEmpThumbs(emp.id).length > 0);
                 const hasKtp  = !!(emp.ktpUrl);
@@ -1687,9 +1687,9 @@ const EmployeeModule = (() => {
             </div>
           </div>
         </td>
-        <td class="text-muted text-small">${emp.nik||emp.nip||'-'}</td>
-        <td>${emp.jabatan||'-'}</td>
-        <td><span class="badge badge-neutral">${emp.divisi||emp.departemen||'-'}</span></td>
+        <td class="text-muted text-small">${Utils.esc(emp.nik||emp.nip||'-')}</td>
+        <td>${Utils.esc(emp.jabatan||'-')}</td>
+        <td><span class="badge badge-neutral">${Utils.esc(emp.divisi||emp.departemen||'-')}</span></td>
         <td onclick="event.stopPropagation()">${_statusDropdown(emp)}</td>
         <td onclick="event.stopPropagation()">${emp.grupGajian
           ? `<span style="padding:2px 8px;border-radius:4px;background:rgba(99,102,241,.12);color:var(--primary-h);border:1px solid rgba(99,102,241,.3);font-size:11px;font-weight:700">Tgl ${emp.grupGajian}</span>`
@@ -1802,8 +1802,8 @@ const EmployeeModule = (() => {
           ${emp ? _empAvatar(emp, 52) :
             '<div style="width:52px;height:52px;border-radius:50%;background:var(--surface3);display:flex;align-items:center;justify-content:center;font-size:22px">👤</div>'}
           <div style="flex:1">
-            <div style="font-size:17px;font-weight:700;color:var(--heading)">${log.nama||'-'}</div>
-            ${emp ? `<div style="font-size:12px;color:var(--text-3)">${emp.jabatan||''} ${emp.divisi||emp.departemen?'· '+(emp.divisi||emp.departemen):''}</div>` : ''}
+            <div style="font-size:17px;font-weight:700;color:var(--heading)">${Utils.esc(log.nama||'-')}</div>
+            ${emp ? `<div style="font-size:12px;color:var(--text-3)">${Utils.esc(emp.jabatan||'')} ${emp.divisi||emp.departemen?'· '+Utils.esc(emp.divisi||emp.departemen):''}</div>` : ''}
             ${emp ? `<div style="margin-top:4px">${_statusDropdown(emp)}</div>` : ''}
           </div>
           <div style="text-align:right">
@@ -1825,8 +1825,8 @@ const EmployeeModule = (() => {
               ${[
                 {l:'Tanggal',         v: tglFmt},
                 {l:'Bulan',           v: BULAN_LABEL[log.bulan]||log.bulan||'-'},
-                {l:'Keterangan',      v: log.ket||log.catatan||'-'},
-                {l:'Penanggung Jawab',v: log.pj||'-'},
+                {l:'Keterangan',      v: Utils.esc(log.ket||log.catatan||'-')},
+                {l:'Penanggung Jawab',v: Utils.esc(log.pj||'-')},
                 {l:'Hutang',          v: (log.hutang||0)>0 ? '<span style="color:var(--danger);font-weight:700">'+Utils.formatRupiah(log.hutang)+'</span>' : '-'},
                 {l:'Bayar',           v: (log.bayar||0)>0  ? '<span style="color:var(--success);font-weight:700">'+Utils.formatRupiah(log.bayar)+'</span>'  : '-'},
                 {l:'Status',          v: log.konfirmasi==='CONFIRMED'
@@ -1865,10 +1865,10 @@ const EmployeeModule = (() => {
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:var(--s2)">Info Karyawan</div>
             ${emp ? `<table style="width:100%;border-collapse:collapse;font-size:13px">
               ${[
-                {l:'NIK',         v: emp.nik||emp.nip||'-'},
-                {l:'Jabatan',     v: emp.jabatan||'-'},
-                {l:'Divisi',      v: emp.divisi||emp.departemen||'-'},
-                {l:'No. HP',      v: emp.noHp||'-'},
+                {l:'NIK',         v: Utils.esc(emp.nik||emp.nip||'-')},
+                {l:'Jabatan',     v: Utils.esc(emp.jabatan||'-')},
+                {l:'Divisi',      v: Utils.esc(emp.divisi||emp.departemen||'-')},
+                {l:'No. HP',      v: Utils.esc(emp.noHp||'-')},
                 {l:'Tgl Join',    v: emp.tglJoin||emp.tglMasuk||'-'},
                 {l:'Total Gaji',  v: emp.gaji ? Utils.formatRupiah(emp.gaji) : '-'},
                 {l:'Status',      v: emp.status||'-'},
@@ -1895,7 +1895,7 @@ const EmployeeModule = (() => {
         ${empLogs.length > 1 ? `
         <div style="margin-top:var(--s4);border-top:1px solid var(--border);padding-top:var(--s4)">
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:var(--s2)">
-            Riwayat Log ${log.nama} (${empLogs.length} entri)
+            Riwayat Log ${Utils.esc(log.nama||'')} (${empLogs.length} entri)
           </div>
           <div style="max-height:180px;overflow-y:auto">
             <table style="width:100%;border-collapse:collapse;font-size:12px">
@@ -1909,7 +1909,7 @@ const EmployeeModule = (() => {
                 ${_sortLogsNewest(empLogs).map(ll=>`
                   <tr style="background:${ll.id===logId?'rgba(99,102,241,.08)':''}">
                     <td style="padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${ll.tgl?ll.tgl.split('-').reverse().join('/'):'-'}</td>
-                    <td style="padding:5px 8px;border-bottom:1px solid var(--border)">${ll.ket||'-'}</td>
+                    <td style="padding:5px 8px;border-bottom:1px solid var(--border)">${Utils.esc(ll.ket||'-')}</td>
                     <td style="padding:5px 8px;border-bottom:1px solid var(--border);text-align:right;font-family:var(--font-mono);color:var(--danger)">${(ll.hutang||0)>0?Utils.formatRupiah(ll.hutang):'-'}</td>
                     <td style="padding:5px 8px;border-bottom:1px solid var(--border);text-align:right;font-family:var(--font-mono);color:var(--success)">${(ll.bayar||0)>0?Utils.formatRupiah(ll.bayar):'-'}</td>
                   </tr>`).join('')}
@@ -2069,12 +2069,12 @@ const EmployeeModule = (() => {
                     const isTodayCell = year===todayY && month===todayM && d===todayD;
                     return `<td style="text-align:center;padding:3px 1px;${isTodayCell?'background:rgba(99,102,241,.07)':isSun?'background:rgba(239,68,68,.04)':''}">
                       <span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:4px;font-size:11px;font-weight:700;text-align:center;${s?_ABS_COLOR[s]:'border:1px solid var(--border);color:var(--text-3)'};${canEdit?'cursor:pointer':''}"
-                        ${canEdit?`onclick="EmployeeModule._cycleAbsensi('${emp.id}','${emp.nama.replace(/'/g,'')}','${tgl}')"`:''} title="${s?_ABS_LABEL[s]:canEdit?'Klik untuk set':''}">${s||'·'}</span>
+                        ${canEdit?`onclick="EmployeeModule._cycleAbsensi('${emp.id}','${emp.nama.replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${tgl}')"`:''} title="${s?_ABS_LABEL[s]:canEdit?'Klik untuk set':''}">${s||'·'}</span>
                     </td>`;
                   }).join('');
                   return `<tr>
                     <td style="position:sticky;left:0;background:var(--surface);z-index:1;white-space:nowrap">
-                      <div style="display:flex;align-items:center;gap:6px">${_empAvatar(emp,22)}<span style="font-weight:500;font-size:12px">${emp.nama}</span></div>
+                      <div style="display:flex;align-items:center;gap:6px">${_empAvatar(emp,22)}<span style="font-weight:500;font-size:12px">${Utils.esc(emp.nama)}</span></div>
                     </td>
                     ${cells}
                     <td style="text-align:center;font-weight:700;color:var(--success)">${cH||''}</td>
@@ -2120,7 +2120,7 @@ const EmployeeModule = (() => {
         findings.push({
           severity: 'medium', icon: '👻',
           empName: emp.nama,
-          title: `Tidak ada record absensi: ${emp.nama}`,
+          title: `Tidak ada record absensi: ${Utils.esc(emp.nama)}`,
           desc: `Status karyawan AKTIF tapi tidak ada record absensi 30 hari terakhir. Cek apakah memang tidak masuk atau lupa input absen.`,
         });
         return;
@@ -2143,7 +2143,7 @@ const EmployeeModule = (() => {
         findings.push({
           severity: 'high', icon: '🚨',
           empName: emp.nama,
-          title: `Absent berturut: ${emp.nama}`,
+          title: `Absent berturut: ${Utils.esc(emp.nama)}`,
           desc: `${maxStreak} hari berturut-turut absent dimulai ${streakStart.split('-').reverse().join('-')}. Kemungkinan sakit panjang, masalah pribadi, atau sudah quit informal — perlu follow-up.`,
         });
       }
@@ -2157,7 +2157,7 @@ const EmployeeModule = (() => {
         findings.push({
           severity: 'medium', icon: '⏰',
           empName: emp.nama,
-          title: `Sering telat: ${emp.nama}`,
+          title: `Sering telat: ${Utils.esc(emp.nama)}`,
           desc: `Tercatat <strong>${lateCount}× telat</strong> dalam 30 hari terakhir. Pertimbangkan teguran atau cek kondisi (transportasi, dll).`,
         });
       }
@@ -2174,7 +2174,7 @@ const EmployeeModule = (() => {
           findings.push({
             severity: 'high', icon: '📉',
             empName: emp.nama,
-            title: `Tingkat kehadiran rendah: ${emp.nama}`,
+            title: `Tingkat kehadiran rendah: ${Utils.esc(emp.nama)}`,
             desc: `Hadir hanya <strong>${rate.toFixed(0)}%</strong> dari ${totalDays} hari tercatat (${presentCount} hadir). Perlu evaluasi.`,
           });
         }
@@ -2286,7 +2286,7 @@ const EmployeeModule = (() => {
   function openAbsensiModal(empId, tgl) {
     const ACTIVE = ['AKTIF','ACTIVE','Active','Tetap','Kontrak','Percobaan','Harian'];
     const empOpts = _employees.filter(e=>ACTIVE.includes(e.status))
-      .map(e=>`<option value="${e.id}" data-nama="${e.nama.replace(/"/g,'')}" ${e.id===empId?'selected':''}>${e.nama}</option>`).join('');
+      .map(e=>`<option value="${e.id}" data-nama="${Utils.esc(e.nama)}" ${e.id===empId?'selected':''}>${Utils.esc(e.nama)}</option>`).join('');
     const today = tgl || new Date().toISOString().split('T')[0];
     const mid = Utils.uid();
     Modal.open({ id: mid, title: 'Input Absensi',
@@ -2449,7 +2449,7 @@ const EmployeeModule = (() => {
                 ${canEdit?`<td style="padding:4px"><input type="checkbox" class="pay-check" data-id="${p.id}" onchange="EmployeeModule._payUpdateBatch()" style="cursor:pointer"></td>`:''}
                 <td class="text-muted">${i+1}</td>
                 <td style="font-weight:600">
-                  <div>${p.empNama||'-'}</div>
+                  <div>${Utils.esc(p.empNama||'-')}</div>
                   ${grup?`<div style="font-size:10px;color:var(--primary-h);font-weight:600">Tgl ${grup}</div>`:''}
                 </td>
                 <td class="num" style="font-family:var(--font-mono)">${Utils.formatRupiah(p.gajiPokok||0,false)}</td>
@@ -2662,7 +2662,7 @@ const EmployeeModule = (() => {
     const { p, emp, companyName, logoUrl, monthName, noSlip } = d;
     const isLunas = p.statusPayroll === 'Lunas';
     const mid = Utils.uid();
-    Modal.open({ id: mid, title: 'Slip Gaji — ' + p.empNama, size: 'modal-md',
+    Modal.open({ id: mid, title: 'Slip Gaji — ' + Utils.esc(p.empNama||''), size: 'modal-md',
       body: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid var(--border);border-radius:8px">
         <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--border);padding-bottom:14px;margin-bottom:16px">
           ${logoUrl ? `<img src="${logoUrl}" alt="Logo ${Utils.esc(companyName)}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
@@ -2772,7 +2772,7 @@ const EmployeeModule = (() => {
     const p = _payroll.find(x => x.id === payId);
     if (!p) return;
     const mid = Utils.uid();
-    Modal.open({ id: mid, title: 'Edit Payroll — ' + p.empNama,
+    Modal.open({ id: mid, title: 'Edit Payroll — ' + Utils.esc(p.empNama||''),
       body: `<form id="pay-edit-form">
         <div class="form-row">
           <div class="form-group"><label class="form-label">Bonus</label>
@@ -2787,7 +2787,7 @@ const EmployeeModule = (() => {
             <input type="number" name="potonganHutang" class="form-control" value="${p.potonganHutang||0}" min="0"></div>
         </div>
         <div class="form-group"><label class="form-label">Keterangan</label>
-          <input name="ket" class="form-control" value="${p.ket||''}"></div>
+          <input name="ket" class="form-control" value="${Utils.esc(p.ket||'')}"></div>
       </form>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
                <button class="btn btn-primary" onclick="EmployeeModule._submitPayrollEdit('${mid}','${payId}')">Simpan</button>`,
@@ -2900,7 +2900,7 @@ const EmployeeModule = (() => {
     const potHutang = p.potonganHutang || 0;
     const ok = await Modal.confirm({
       title: 'Tandai Lunas?',
-      message: `Gaji <strong>${p.empNama}</strong> sebesar <strong>${Utils.formatRupiah(p.totalGaji,false)}</strong> sudah dibayarkan?`
+      message: `Gaji <strong>${Utils.esc(p.empNama||'')}</strong> sebesar <strong>${Utils.formatRupiah(p.totalGaji,false)}</strong> sudah dibayarkan?`
         + (potHutang > 0 ? `<br><span style="font-size:12px;color:var(--warning)">⚠ Potongan hutang ${Utils.formatRupiah(potHutang,false)} akan otomatis dicatat di logbook.</span>` : ''),
       confirmText: 'Ya, Lunas',
     });
@@ -3064,10 +3064,10 @@ const EmployeeModule = (() => {
                       return `<td style="text-align:center;padding:3px 2px;${isTday?'background:rgba(99,102,241,.04)':''}">
                         <div style="display:flex;flex-direction:column;align-items:center;gap:1px">
                           <span style="display:inline-block;padding:2px 0;min-width:64px;border-radius:6px;font-size:11px;font-weight:700;${shiftSty};${canEdit?'cursor:pointer':''}"
-                            ${canEdit?`onclick="EmployeeModule._openJadwalModal('${emp.id}','${emp.nama.replace(/'/g,"\\'")}','${tgl}')"`:''}>
+                            ${canEdit?`onclick="EmployeeModule._openJadwalModal('${emp.id}','${emp.nama.replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${tgl}')"`:''}>
                             ${shiftLbl}</span>
                           ${customers.length?`<span style="font-size:9px;color:var(--text-3);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${Utils.esc(customers.join(', '))}"
-                            ${canEdit?`onclick="EmployeeModule._openJadwalModal('${emp.id}','${emp.nama.replace(/'/g,"\\'")}','${tgl}')"`:''}>
+                            ${canEdit?`onclick="EmployeeModule._openJadwalModal('${emp.id}','${emp.nama.replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${tgl}')"`:''}>
                             ${Utils.esc(custShort)}</span>`:''}
                         </div>
                       </td>`;
@@ -3075,12 +3075,12 @@ const EmployeeModule = (() => {
                     const shift  = rec ? (rec.shift||'') : '';
                     return `<td style="text-align:center;padding:5px 4px;${isTday?'background:rgba(99,102,241,.04)':''}">
                       <span style="display:inline-block;padding:3px 0;width:68px;border-radius:6px;font-size:12px;font-weight:700;${shift?_SHIFT_COLOR[shift]:'border:1px dashed var(--border);color:var(--text-3)'};${canEdit?'cursor:pointer':''}"
-                        ${canEdit?`onclick="EmployeeModule._cycleJadwal('${emp.id}','${emp.nama.replace(/'/g,'')}','${tgl}')"`:''} title="${shift?_SHIFT_LABEL[shift]:canEdit?'Klik untuk set':''}">${shift?_SHIFT_LABEL[shift]:'·'}</span>
+                        ${canEdit?`onclick="EmployeeModule._cycleJadwal('${emp.id}','${emp.nama.replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${tgl}')"`:''} title="${shift?_SHIFT_LABEL[shift]:canEdit?'Klik untuk set':''}">${shift?_SHIFT_LABEL[shift]:'·'}</span>
                     </td>`;
                   }).join('');
                   return `<tr>
                     <td style="position:sticky;left:0;background:var(--surface);z-index:1;white-space:nowrap">
-                      <div style="display:flex;align-items:center;gap:6px">${_empAvatar(emp,22)}<span style="font-weight:500;font-size:12px">${emp.nama}</span></div>
+                      <div style="display:flex;align-items:center;gap:6px">${_empAvatar(emp,22)}<span style="font-weight:500;font-size:12px">${Utils.esc(emp.nama)}</span></div>
                     </td>${cells}
                   </tr>`;
                 }).join('');
