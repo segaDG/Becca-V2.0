@@ -684,7 +684,7 @@ const DailyOrderModule = (() => {
                   : c.snacks > 0 ? `${c.snacks} snack` : 'pax';
                 return `
                 <div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:4px 9px;min-width:60px">
-                  <div style="font-size:9px;color:var(--text-3);font-weight:600;white-space:nowrap" title="${c.nama}">${_shortName(c.nama)}</div>
+                  <div style="font-size:9px;color:var(--text-3);font-weight:600;white-space:nowrap" title="${Utils.esc(c.nama)}">${Utils.esc(_shortName(c.nama))}</div>
                   <div style="font-size:13px;font-weight:700;color:var(--text);line-height:1.3">${c.total.toLocaleString('id-ID')}</div>
                   <div style="font-size:9px;color:var(--text-3)">${sub}</div>
                 </div>`;
@@ -1304,7 +1304,7 @@ const DailyOrderModule = (() => {
                     const over = r.selisih > 0.001;
                     return `
                     <tr style="border-bottom:1px solid var(--border);${i%2?'background:rgba(0,0,0,.018)':''}">
-                      <td style="padding:8px;font-weight:600">${r.item}</td>
+                      <td style="padding:8px;font-weight:600">${Utils.esc(r.item)}</td>
                       <td style="padding:8px;text-align:right;color:#6366f1">${r.totalEst.toLocaleString('id-ID',{maximumFractionDigits:2})}</td>
                       <td style="padding:8px;text-align:right;color:#10b981">${r.totalAkt.toLocaleString('id-ID',{maximumFractionDigits:2})}</td>
                       <td style="padding:8px;text-align:center;color:var(--text-3)">${r.satuan||'-'}</td>
@@ -1649,7 +1649,7 @@ const DailyOrderModule = (() => {
             <thead>
               <tr>
                 <th style="text-align:left;padding-left:10px;min-width:90px">Tanggal</th>
-                ${customers.map(c => `<th style="text-align:right" title="${c}">${_shortName(c)}</th>`).join('')}
+                ${customers.map(c => `<th style="text-align:right" title="${Utils.esc(c)}">${Utils.esc(_shortName(c))}</th>`).join('')}
                 <th class="sm-grp" style="text-align:right">Porsi</th>
                 <th style="text-align:right">Omset</th>
                 <th class="sm-grp" style="text-align:right">Budget</th>
@@ -1732,7 +1732,7 @@ const DailyOrderModule = (() => {
     return `
       <tr style="border-bottom:1px solid var(--border);${i%2?'background:rgba(0,0,0,.018)':''};cursor:pointer" ondblclick="DailyOrderModule.startEditItem('${it.id}',event.target.closest('td')?.dataset?.field)" title="Double-klik untuk edit">
         <td style="padding:7px 5px;text-align:center;color:var(--text-3)">${i+1}</td>
-        <td data-field="di-item" style="padding:7px 5px;font-weight:600">${it.item}</td>
+        <td data-field="di-item" style="padding:7px 5px;font-weight:600">${Utils.esc(it.item)}</td>
         <td data-field="di-estqty" style="padding:7px 5px;text-align:right;color:#6366f1;font-weight:600">${it.estQty||'-'}</td>
         <td data-field="di-item" style="padding:7px 5px;text-align:center;color:var(--text-3)">${it.satuan||'-'}</td>
         <td data-field="di-harga" style="padding:7px 5px;text-align:right;color:var(--text-3)">${_n(it.hargaSatuan)?_fmtRp(it.hargaSatuan):'-'}</td>
@@ -1744,7 +1744,7 @@ const DailyOrderModule = (() => {
             background:${sumber==='PASAR'?'rgba(239,68,68,.1)':sumber==='PARTIAL'?'rgba(245,158,11,.1)':'rgba(16,185,129,.1)'};
             color:${sumber==='PASAR'?'#ef4444':sumber==='PARTIAL'?'#f59e0b':'#10b981'}">${sumber}</span>
         </td>
-        <td data-field="di-catatan" style="padding:7px 5px;color:var(--text-3);font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis">${it.catatan||''}</td>
+        <td data-field="di-catatan" style="padding:7px 5px;color:var(--text-3);font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis">${Utils.esc(it.catatan||'')}</td>
         <td style="padding:7px 5px;text-align:center;white-space:nowrap">
           <button onclick="DailyOrderModule.startEditItem('${it.id}')" title="Edit"
             style="width:22px;height:22px;border-radius:4px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:11px">✎</button>
@@ -1772,7 +1772,7 @@ const DailyOrderModule = (() => {
         <td style="padding:4px 3px;min-width:140px;position:relative">
           <input type="hidden" id="di-stok" value="${stok0}">
           <input id="di-item" class="form-control" style="${inp('min-width:120px')}"
-            placeholder="Nama bahan..." value="${it?.item||''}" autocomplete="off"
+            placeholder="Nama bahan..." value="${Utils.esc(it?.item||'')}" autocomplete="off"
             enterkeyhint="enter"
             onchange="DailyOrderModule._autoFillFromInventory();DailyOrderModule._liveCompute()"
             oninput="DailyOrderModule._showItemSuggest()"
@@ -1822,7 +1822,7 @@ const DailyOrderModule = (() => {
         </td>
         <td style="padding:4px 3px;min-width:90px">
           <input id="di-catatan" class="form-control" style="${inp('')}"
-            placeholder="Catatan..." value="${it?.catatan||''}"
+            placeholder="Catatan..." value="${Utils.esc(it?.catatan||'')}"
             onkeydown="DailyOrderModule._editKeyDown(event,null)"
             onfocus="DailyOrderModule._cancelAktBlur()">
         </td>
@@ -2529,9 +2529,9 @@ const DailyOrderModule = (() => {
                       background:${i%2?'var(--surface)':'var(--surface2)'};font-size:13px"
                onmouseover="this.style.background='rgba(99,102,241,.08)'"
                onmouseout="this.style.background='${i%2?'var(--surface)':'var(--surface2)'}'">
-          <input type="checkbox" class="basic-chk" data-nama="${x.nama.replace(/"/g,'&quot;')}" checked
+          <input type="checkbox" class="basic-chk" data-nama="${Utils.esc(x.nama)}" checked
                  style="width:16px;height:16px;accent-color:#6366f1;cursor:pointer">
-          <span style="flex:1;font-weight:500;color:var(--text)">${x.nama}</span>
+          <span style="flex:1;font-weight:500;color:var(--text)">${Utils.esc(x.nama)}</span>
           <span style="font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums">${x.count}/${x.total}</span>
           <span style="font-size:11px;font-weight:700;color:${x.percent>=95?'#10b981':x.percent>=85?'#6366f1':'#f59e0b'};
                        min-width:36px;text-align:right;font-variant-numeric:tabular-nums">${x.percent}%</span>
@@ -2647,7 +2647,7 @@ const DailyOrderModule = (() => {
 
     const custRows = summary.map(c => `
       <div style="display:inline-flex;align-items:center;gap:4px;background:#f0f0ff;border:1px solid #ddd;border-radius:6px;padding:4px 10px">
-        <span style="font-size:10px;font-weight:700;color:#3B4E87">${_shortName(c.nama)}</span>
+        <span style="font-size:10px;font-weight:700;color:#3B4E87">${Utils.esc(_shortName(c.nama))}</span>
         <span style="font-size:12px;font-weight:800;color:#1a1a2e">${c.total}</span>
         <span style="font-size:9px;color:#999">${c.meals>0&&c.snacks>0?c.meals+'pax '+c.snacks+'snk':c.snacks>0?'snk':'pax'}</span>
       </div>`).join('');
@@ -2656,7 +2656,7 @@ const DailyOrderModule = (() => {
       const sumber = it.sumber || _calcSumber(_n(it.stokGudang), _n(it.aktQty));
       return `<tr style="border-bottom:1px solid #ddd;${i%2?'background:#f8f9fa':''}">
         <td style="padding:4px 5px;text-align:center;color:#999;font-size:9px">${i+1}</td>
-        <td style="padding:4px 5px;font-weight:600;font-size:10px">${it.item||''}</td>
+        <td style="padding:4px 5px;font-weight:600;font-size:10px">${Utils.esc(it.item||'')}</td>
         <td style="padding:4px 5px;text-align:right;color:#6366f1;font-weight:600">${it.estQty||'-'}</td>
         <td style="padding:4px 5px;text-align:center;color:#666">${it.satuan||''}</td>
         <td style="padding:4px 5px;text-align:right;color:#666">${_n(it.hargaSatuan)?rp(it.hargaSatuan):'-'}</td>
@@ -2790,7 +2790,7 @@ const DailyOrderModule = (() => {
         const d = parseInt(date.slice(8));
         const label = _eventLabel(evt.shift);
         return `<button onclick="DailyOrderModule.setDate('${date}');DailyOrderModule.setShift('${evt.shift}')"
-          title="${date} ${label}: ${evt.evtCustomer||'Event'}"
+          title="${Utils.esc(date + ' ' + label + ': ' + (evt.evtCustomer||'Event'))}"
           style="width:${sel?33:28}px;height:${sel?44:36}px;flex-shrink:0;border-radius:6px;
           border:2px solid ${sel?'#374151':'transparent'};
           background:linear-gradient(135deg,#ea580c,#f97316);cursor:pointer;display:flex;flex-direction:column;
@@ -2870,10 +2870,10 @@ const DailyOrderModule = (() => {
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px">
           <div>
             <label style="font-size:9px;font-weight:700;color:var(--text-3);text-transform:uppercase">Nama Perusahaan</label>
-            <input list="evt-cust-list" value="${(form.evtCustomer||'').replace(/"/g,'&quot;')}" placeholder="Customer / Event"
+            <input list="evt-cust-list" value="${Utils.esc(form.evtCustomer||'')}" placeholder="Customer / Event"
               onchange="DailyOrderModule.saveEventMeta('evtCustomer',this.value)"
               style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-size:12px;font-weight:600">
-            <datalist id="evt-cust-list">${custs.map(n=>'<option value="'+n+'">').join('')}</datalist>
+            <datalist id="evt-cust-list">${custs.map(n=>'<option value="'+Utils.esc(n)+'">').join('')}</datalist>
           </div>
           <div>
             <label style="font-size:9px;font-weight:700;color:var(--text-3);text-transform:uppercase">Harga / Pax</label>
@@ -3015,8 +3015,11 @@ const DailyOrderModule = (() => {
     _suggestIdx = -1;
     drop.style.cssText = 'position:absolute;left:0;right:0;top:100%;z-index:9999;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.15);max-height:200px;overflow-y:auto;display:block';
     drop.innerHTML = matches.map((m, i) => {
-      const hl = m.n.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'), '<mark style="background:rgba(99,102,241,.25);border-radius:2px">$1</mark>');
-      return `<div class="di-sug-item" data-i="${i}" data-v="${m.n.replace(/"/g,'&quot;')}"
+      // Escape DULU, baru sisipkan <mark> di atas teks yang sudah aman —
+      // kalau urutannya dibalik (highlight dulu baru escape semua), tag
+      // <mark> yang disengaja ikut ter-escape dan highlight-nya rusak.
+      const hl = Utils.esc(m.n).replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'), '<mark style="background:rgba(99,102,241,.25);border-radius:2px">$1</mark>');
+      return `<div class="di-sug-item" data-i="${i}" data-v="${Utils.esc(m.n)}"
         style="padding:6px 10px;cursor:pointer;font-size:11px;font-weight:500;color:var(--text);border-radius:6px;margin:2px"
         onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background=''"
         onmousedown="event.preventDefault();DailyOrderModule._pickSuggest(${i})"
@@ -3157,7 +3160,7 @@ const DailyOrderModule = (() => {
     if (!it) return;
     const ok = await Modal.confirm({
       title      : 'Hapus Bahan',
-      message    : `Hapus <strong>${it.item}</strong> dari form ini?`,
+      message    : `Hapus <strong>${Utils.esc(it.item)}</strong> dari form ini?`,
       confirmText: 'Hapus',
       danger     : true,
     });
