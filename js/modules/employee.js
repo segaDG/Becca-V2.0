@@ -19,6 +19,7 @@ const EmployeeModule = (() => {
   let _filterDept   = '';
   let _filterGrup   = '';   // '' | '5' | '12' | '19' | '26' | '__none__'
   let _lbFilterNama  = '';
+  let _lbSearchText  = ''; // search bebas (nama/keterangan/pj), beda dari dropdown exact-match _lbFilterNama
   let _lbFilterBulan = '';
   let _lbFilterKonf  = '_all_';
   let _lbFilterFrom  = '';
@@ -707,6 +708,9 @@ const EmployeeModule = (() => {
 
       <!-- Filter bar -->
       <div class="filter-bar" style="margin-bottom:var(--s3)">
+        <input type="text" class="form-control" style="width:180px" id="lb-search-input"
+          placeholder="Cari nama/keterangan/PJ..." value="${Utils.esc(_lbSearchText)}"
+          oninput="EmployeeModule._onLbSearchInput(this.value)">
         <select class="form-control" style="width:180px" id="lb-filter-nama"
           onchange="EmployeeModule._setLbFilter('nama',this.value)">
           <option value="">Semua Karyawan</option>
@@ -774,9 +778,21 @@ const EmployeeModule = (() => {
     renderLogbook();
   }
 
+  // Update tbody saja (bukan renderLogbook() penuh) supaya input search
+  // tidak kehilangan fokus/kursor tiap ketik huruf — innerHTML penuh bikin
+  // elemen input ke-recreate dari nol.
+  function _onLbSearchInput(val) {
+    _lbSearchText = val;
+    _lbPage = 1;
+    const tbody = document.getElementById('lb-tbody');
+    if (tbody) tbody.innerHTML = _renderLogRows();
+    const lbl = document.getElementById('lb-count-label');
+    if (lbl) lbl.textContent = (tbody?.querySelectorAll('tr[data-id]')?.length || 0) + ' entri';
+  }
+
   function _resetLbFilter() {
-    _lbFilterNama = ''; _lbFilterBulan = ''; _lbFilterKonf = '_all_'; _lbFilterFrom = ''; _lbFilterTo = '';
-    ['lb-filter-nama','lb-filter-bulan','lb-filter-konf','lb-filter-from','lb-filter-to']
+    _lbFilterNama = ''; _lbFilterBulan = ''; _lbFilterKonf = '_all_'; _lbFilterFrom = ''; _lbFilterTo = ''; _lbSearchText = '';
+    ['lb-filter-nama','lb-filter-bulan','lb-filter-konf','lb-filter-from','lb-filter-to','lb-search-input']
       .forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
     _lbPage = 1;
     renderLogbook();
@@ -804,10 +820,21 @@ const EmployeeModule = (() => {
     // masih kosong sampai user isi — harus tetap tampil supaya bisa diedit.
     let logs = _logs.filter(l => l.nama || l._isNew);
     if (filterNama)            logs = logs.filter(l=>l.nama===filterNama);
+    if (_lbSearchText.trim()) {
+      const q = _lbSearchText.trim().toLowerCase();
+      logs = logs.filter(l => (l.nama||'').toLowerCase().includes(q)
+        || (l.ket||l.catatan||'').toLowerCase().includes(q)
+        || (l.pj||'').toLowerCase().includes(q));
+    }
     if (filterBulan)           logs = logs.filter(l=>String(l.bulan)===filterBulan);
     if (filterKonf !== '_all_') logs = logs.filter(l=>l.konfirmasi===filterKonf);
     if (from) logs = logs.filter(l=>((l.tanggal||l.tgl)||'')>=from);
     if (to)   logs = logs.filter(l=>((l.tanggal||l.tgl)||'')<=to);
+    // Urutkan terbaru dulu secara OTOMATIS setiap render — sebelumnya baris
+    // baru (ditambahkan ke akhir _logs) cuma kelihatan kalau user klik
+    // "Re-arrange" manual, kalau tidak bisa "nyasar" ke halaman pagination
+    // lain dan terlihat seperti tidak pernah tersimpan padahal datanya ada.
+    logs = logs.sort((a,b) => ((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||'')));
 
     if (!logs.length) return `<tr><td colspan="${cols}" style="text-align:center;padding:40px;color:var(--text-3)">Belum ada log</td></tr>`;
 
@@ -3223,26 +3250,10 @@ const EmployeeModule = (() => {
 
   function reArrangeLb() { _logs.sort((a,b)=>((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||''))); renderLogbook(); Notify.success('Data diurutkan berdasarkan tanggal'); }
 
-  // ── SEMENTARA: alat diagnostik untuk lacak bug kasbon-tidak-muncul ──
-  // Hapus setelah root cause ketemu. Panggil dari console:
-  //   EmployeeModule._debugLogbook()
-  function _debugLogbook() {
-    const payrollLogs = _logs.filter(l => l.payrollId);
-    return {
-      totalLogsInMemory: _logs.length,
-      payrollLinkedLogs: payrollLogs.length,
-      last3PayrollLogs: payrollLogs.slice(-3).map(l => ({id:l.id, nama:l.nama, bayar:l.bayar, payrollId:l.payrollId, tgl:l.tgl})),
-      activeTab: _activeTab,
-      logbookElExists: !!document.getElementById('emp-tab-logbook'),
-      logbookElHtmlLength: document.getElementById('emp-tab-logbook')?.innerHTML?.length || 0,
-      logbookElIsHidden: document.getElementById('emp-tab-logbook')?.classList?.contains('hidden'),
-    };
-  }
-
   return {
     init, switchTab, renderData, renderCard, renderLogbook, renderArsip, _deleteEmpFromArsip, reArrangeLb,
-    _handleFotoUpload, _removeFoto, _handleKtpUpload, _removeKtp, _viewPhoto, _searchEmp, _renderDataTable, changeStatus, _setLbFilter, _resetLbFilter, migratePhotosFromLS,
-    _pickFoto, _pickKtp, _debugLogbook,
+    _handleFotoUpload, _removeFoto, _handleKtpUpload, _removeKtp, _viewPhoto, _searchEmp, _renderDataTable, changeStatus, _setLbFilter, _resetLbFilter, _onLbSearchInput, migratePhotosFromLS,
+    _pickFoto, _pickKtp,
     _lbStartEdit, _lbCommit, _lbCancelEdit, _lbUnlock, _lbLockAll, addLogRow, _recalcHutang, recalcAllHutang, _showLogDetail, goLbPage, setLbPerPage,
     setFilter, sortBy, viewCard, filterCards, _loadMoreCards,
     openEmpModal, _submitEmp, openLogModal, _submitLog, deleteLog,
