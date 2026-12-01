@@ -286,6 +286,13 @@ textarea.form-control { resize: vertical; min-height: 80px; }
 .input-group .input-toggle-btn:hover { color: var(--text); }
 .input-group:has(.input-toggle-btn) .form-control { padding-right: 32px; }
 
+/* Employee detail card — kolom profil tetap + kolom konten fleksibel,
+   kolaps jadi 1 kolom di layar sempit supaya tidak overflow/kepepet. */
+.emp-single-card-grid { display: grid; grid-template-columns: 320px 1fr; }
+@media (max-width: 768px) {
+  .emp-single-card-grid { grid-template-columns: 1fr; }
+}
+
 /* Checkbox & Radio */
 .form-check {
   display: flex; align-items: center; gap: var(--s2);

@@ -560,7 +560,7 @@ const EmployeeModule = (() => {
           ← Semua Karyawan
         </button>
       </div>
-      <div style="display:grid;grid-template-columns:320px 1fr;gap:var(--s5);align-items:start">
+      <div class="emp-single-card-grid" style="gap:var(--s5);align-items:start">
         <!-- Profile Card -->
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
           <div style="background:linear-gradient(135deg,rgba(99,102,241,.2),rgba(139,92,246,.15));
@@ -2345,7 +2345,7 @@ const EmployeeModule = (() => {
           <option value="">Semua Grup</option>
           ${['5','12','19','26'].map(g=>`<option value="${g}" ${_payGrup===g?'selected':''}>Tgl ${g}</option>`).join('')}
         </select>
-        ${canEdit?`<button class="btn btn-primary btn-sm" onclick="EmployeeModule.generatePayroll()">
+        ${canEdit?`<button class="btn btn-primary btn-sm" id="pay-generate-btn" onclick="EmployeeModule.generatePayroll()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14"/></svg>
           Generate${_payGrup?' Tgl '+_payGrup:''}
         </button>
@@ -2414,10 +2414,11 @@ const EmployeeModule = (() => {
                     <button class="btn-icon" title="Slip Gaji" onclick="EmployeeModule.openSlipGaji('${p.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     </button>
-                    ${canEdit&&!isLunas?`
-                    <button class="btn-icon" title="Edit Bonus/Lembur" onclick="EmployeeModule._editPayrollRow('${p.id}')">
+                    ${canEdit?`
+                    <button class="btn-icon" title="Edit Bonus/Lembur/Potongan" onclick="EmployeeModule._editPayrollRow('${p.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></svg>
-                    </button>
+                    </button>`:''}
+                    ${canEdit&&!isLunas?`
                     <button class="btn-icon" title="Tandai Lunas" style="color:var(--success)" onclick="EmployeeModule._markPayrollLunas('${p.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M20 6L9 17l-5-5"/></svg>
                     </button>`:''}
@@ -2524,8 +2525,12 @@ const EmployeeModule = (() => {
       });
       if (!ok) return;
     }
+    const btn = document.getElementById('pay-generate-btn');
+    const btnOrigHtml = btn?.innerHTML;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" style="animation:spin 0.8s linear infinite"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> Generating...'; }
     let created = 0, failed = 0, lastErr = '';
     const toProcess = emps.filter(emp => !existing.find(p => p.empId === emp.id));
+    try {
     for (const emp of emps) {
       if (existing.find(p => p.empId === emp.id)) continue;
       // Compute work period based on grup gajian
@@ -2567,28 +2572,57 @@ const EmployeeModule = (() => {
     } else {
       Notify.success(label + ': ' + created + ' karyawan dibuat');
     }
+    } finally {
+      // btn bisa sudah lenyap dari DOM (renderPayroll merender ulang toolbar) —
+      // re-query lagi, bukan andalkan referensi `btn` yang lama.
+      const freshBtn = document.getElementById('pay-generate-btn');
+      if (freshBtn) { freshBtn.disabled = false; if (btnOrigHtml) freshBtn.innerHTML = btnOrigHtml; }
+    }
+  }
+
+  const _MONTH_NAMES_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+  /** Bangun semua data slip gaji satu tempat — dipakai modal preview DAN print window,
+   *  supaya dua-duanya tidak pernah beda isi. */
+  function _slipGajiData(payId) {
+    const p = _payroll.find(x => x.id === payId);
+    if (!p) return null;
+    const emp = _employees.find(e => e.id === p.empId);
+    const settings = window._beccaSettings || {};
+    return {
+      p, emp,
+      companyName: settings.namaPerusahaan || settings.nama || 'Perusahaan',
+      logoUrl: settings.logoUrl || '',
+      monthName: _MONTH_NAMES_ID[(p.bulan||1)-1],
+      noSlip: 'SG/' + (p.tahun||'') + (String(p.bulan||0).padStart(2,'0')) + '/' + (p.id||'').slice(-6).toUpperCase(),
+    };
   }
 
   function openSlipGaji(payId) {
-    const p = _payroll.find(x => x.id === payId);
-    if (!p) return;
-    const emp = _employees.find(e => e.id === p.empId);
-    const MONTH_NAMES = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-    const monthName  = MONTH_NAMES[(p.bulan||1)-1];
-    const companyName = (window._beccaSettings||{}).namaPerusahaan || (window._beccaSettings||{}).nama || 'Perusahaan';
+    const d = _slipGajiData(payId);
+    if (!d) return;
+    const { p, emp, companyName, logoUrl, monthName, noSlip } = d;
+    const isLunas = p.statusPayroll === 'Lunas';
     const mid = Utils.uid();
     Modal.open({ id: mid, title: 'Slip Gaji — ' + p.empNama, size: 'modal-md',
-      body: `<div id="slip-print-${mid}" style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid var(--border);border-radius:8px">
-        <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:14px;margin-bottom:16px">
-          <div style="font-size:18px;font-weight:800;color:var(--heading)">${companyName}</div>
-          <div style="font-size:12px;color:var(--text-3);margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Slip Gaji Karyawan</div>
-          <div style="font-size:13px;font-weight:700;margin-top:6px">${monthName} ${p.tahun}</div>
+      body: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid var(--border);border-radius:8px">
+        <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--border);padding-bottom:14px;margin-bottom:16px">
+          ${logoUrl ? `<img src="${logoUrl}" alt="Logo ${Utils.esc(companyName)}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
+          <div style="flex:1;text-align:${logoUrl?'left':'center'}">
+            <div style="font-size:17px;font-weight:800;color:var(--heading)">${Utils.esc(companyName)}</div>
+            <div style="font-size:11px;color:var(--text-3);margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Slip Gaji Karyawan — ${monthName} ${p.tahun}</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:11px;color:var(--text-3)">
+          <span>No. ${noSlip}</span>
+          <span style="font-weight:700;padding:2px 8px;border-radius:4px;${isLunas?'background:rgba(34,197,94,.15);color:var(--success)':'background:rgba(234,179,8,.15);color:var(--warning)'}">${isLunas?'SUDAH DIBAYAR':'BELUM DIBAYAR'}</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px">
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Nama</div><div style="font-weight:600">${p.empNama}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Jabatan</div><div style="font-weight:600">${emp?.jabatan||'-'}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Divisi</div><div style="font-weight:600">${emp?.divisi||emp?.departemen||'-'}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Status</div><div style="font-weight:600">${emp?.status||'-'}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
+          <div style="grid-column:1/-1"><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
         </div>
         <div style="margin-bottom:10px">
           <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:6px">Pendapatan</div>
@@ -2609,14 +2643,71 @@ const EmployeeModule = (() => {
           <span style="font-size:14px;font-weight:700">TOTAL TAKE-HOME</span>
           <span style="font-size:20px;font-weight:800;font-family:monospace;color:var(--primary-h)">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
         </div>
-        <div style="margin-top:20px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;font-size:11px;color:var(--text-3)">
-          <span>Diterbitkan: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span>
-          <span style="font-weight:700;color:${p.statusPayroll==='Lunas'?'var(--success)':'var(--warning)'}">${p.statusPayroll==='Lunas'?'✓ SUDAH DIBAYAR':'BELUM DIBAYAR'}</span>
+        <div style="margin-top:20px;padding-top:12px;border-top:1px dashed var(--border);font-size:11px;color:var(--text-3);text-align:center">
+          Dokumen ini dihasilkan otomatis oleh sistem — diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
         </div>
       </div>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Tutup</button>
-               <button class="btn btn-primary" onclick="window.print()">🖨 Cetak</button>`,
+               <button class="btn btn-primary" onclick="EmployeeModule.printSlipGaji('${payId}')">${Icons.use('print',{size:14})} Cetak</button>`,
     });
+  }
+
+  /** Cetak di jendela terpisah (pola yang sama dengan kas.js/invoice.js/report.js)
+   *  — supaya hasil print cuma slip-nya, bukan ikut modal/backdrop/sidebar. */
+  function printSlipGaji(payId) {
+    const d = _slipGajiData(payId);
+    if (!d) return;
+    const { p, emp, companyName, logoUrl, monthName, noSlip } = d;
+    const isLunas = p.statusPayroll === 'Lunas';
+    const win = window.open('', '_blank');
+    if (!win) { Notify.warning('Popup diblokir browser — izinkan popup untuk mencetak'); return; }
+    const row = (l,v,bold,color) => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid #e2e8f0"><span>${l}</span><span style="font-weight:${bold?700:600};font-family:monospace;${color?'color:'+color:''}">${v}</span></div>`;
+    win.document.write(`<!DOCTYPE html><html><head><title>Slip Gaji - ${Utils.esc(p.empNama||'')}</title>
+      <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:system-ui,-apple-system,sans-serif;color:#1e293b;padding:28px}
+        .slip{max-width:480px;margin:0 auto}
+        @page{size:A5;margin:14mm}
+        @media print{body{padding:0}}
+      </style>
+    </head><body><div class="slip">
+      <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #1e293b;padding-bottom:14px;margin-bottom:16px">
+        ${logoUrl ? `<img src="${logoUrl}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
+        <div style="flex:1;text-align:${logoUrl?'left':'center'}">
+          <div style="font-size:17px;font-weight:800">${Utils.esc(companyName)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Slip Gaji Karyawan — ${monthName} ${p.tahun}</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:11px;color:#64748b">
+        <span>No. ${noSlip}</span>
+        <span style="font-weight:700">${isLunas?'SUDAH DIBAYAR':'BELUM DIBAYAR'}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px">
+        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
+        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
+        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
+        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
+        <div style="grid-column:1/-1"><div style="font-size:10px;color:#64748b;text-transform:uppercase">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
+      </div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:6px">Pendapatan</div>
+      ${row('Gaji Pokok ('+(p.hariKerja||'-')+' hari kerja)', Utils.formatRupiah(p.gajiPokok||0,false))}
+      ${(p.bonus||0)>0?row('Bonus', Utils.formatRupiah(p.bonus,false), false, '#16a34a'):''}
+      ${(p.lembur||0)>0?row('Lembur', Utils.formatRupiah(p.lembur,false), false, '#16a34a'):''}
+      ${((p.potonganAbsensi||0)+(p.potonganHutang||0))>0?`
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:12px 0 6px">Potongan</div>
+      ${(p.potonganAbsensi||0)>0?row('Alpha ('+(p.hariAlpha||0)+' hari)', '- '+Utils.formatRupiah(p.potonganAbsensi,false), false, '#dc2626'):''}
+      ${(p.potonganHutang||0)>0?row('Potongan Hutang', '- '+Utils.formatRupiah(p.potonganHutang,false), false, '#dc2626'):''}`:''}
+      <div style="border-top:2px solid #1e293b;padding-top:12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:14px;font-weight:700">TOTAL TAKE-HOME</span>
+        <span style="font-size:20px;font-weight:800;font-family:monospace">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
+      </div>
+      <div style="margin-top:20px;padding-top:12px;border-top:1px dashed #cbd5e1;font-size:11px;color:#94a3b8;text-align:center">
+        Dokumen ini dihasilkan otomatis oleh sistem — diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
+      </div>
+    </div>
+    <script>setTimeout(()=>{window.print()},300)<\/script>
+    </body></html>`);
+    win.document.close();
   }
 
   function _editPayrollRow(payId) {
@@ -2649,6 +2740,7 @@ const EmployeeModule = (() => {
     const fd = new FormData(document.getElementById('pay-edit-form'));
     const p  = _payroll.find(x => x.id === payId);
     if (!p) return;
+    const oldPotonganHutang = p.potonganHutang || 0;
     p.bonus           = parseInt(fd.get('bonus'))||0;
     p.lembur          = parseInt(fd.get('lembur'))||0;
     p.potonganAbsensi = parseInt(fd.get('potonganAbsensi'))||0;
@@ -2659,6 +2751,35 @@ const EmployeeModule = (() => {
       const saved = await SecureWrite.savePayroll(p);
       const i = _payroll.findIndex(x => x.id === payId);
       if (i >= 0) _payroll[i] = saved;
+
+      // Payroll yang sudah Lunas bisa diedit juga sekarang — kalau potongan
+      // hutang-nya berubah, sinkronkan catatan kasbon otomatis yang
+      // terhubung (lihat _markPayrollLunas) supaya tidak timpang dengan
+      // angka payroll yang baru.
+      if (p.statusPayroll === 'Lunas' && p.potonganHutang !== oldPotonganHutang) {
+        const linkedLog = _logs.find(l => l.payrollId === p.id);
+        if (linkedLog) {
+          if (p.potonganHutang > 0) {
+            linkedLog.bayar = p.potonganHutang;
+            await DB.saveEmployeeLog(linkedLog).catch(()=>{});
+          } else {
+            await DB.deleteEmployeeLog(linkedLog.id).catch(()=>{});
+            _logs = _logs.filter(l => l.id !== linkedLog.id);
+          }
+          _recalcHutang(p.empNama);
+        } else if (p.potonganHutang > 0) {
+          const MONTH_NAMES = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+          const newLog = {
+            employeeId: p.empId, nama: p.empNama, tgl: p.tglDibayar || new Date().toISOString().split('T')[0],
+            bulan: p.bulan, hutang: 0, bayar: p.potonganHutang,
+            ket: 'Potongan gaji ' + (MONTH_NAMES[(p.bulan||1)-1]) + ' ' + p.tahun,
+            pj: 'Payroll', konfirmasi: 'CONFIRMED', payrollId: p.id,
+          };
+          const savedLog = await DB.saveEmployeeLog(newLog).catch(()=>null);
+          if (savedLog) { _logs.push(savedLog); _recalcHutang(p.empNama); }
+        }
+      }
+
       renderPayroll();
       Modal.close(mid);
       Notify.success('Payroll diperbarui');
@@ -3031,7 +3152,7 @@ const EmployeeModule = (() => {
     renderAbsensi, _absSetMonth, _cycleAbsensi, _bulkAbsensi, openAbsensiModal, _absEmpChange, _submitAbsensi, _onFaceAbsensi,
     // Payroll
     renderPayroll, _paySetMonth, _paySetGrup, _paySelectAll, _payUpdateBatch, _deletePayrollBatch,
-    generatePayroll, openSlipGaji, _editPayrollRow, _submitPayrollEdit, _markPayrollLunas,
+    generatePayroll, openSlipGaji, printSlipGaji, _editPayrollRow, _submitPayrollEdit, _markPayrollLunas,
     // Jadwal Shift
     renderJadwal, _cycleJadwal, _jadwalPrevWeek, _jadwalNextWeek, _jadwalThisWeek, _jadwalFillAll,
     _openJadwalModal, _saveJadwalModal, _deleteJadwal, _jmToggleShift,

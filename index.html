@@ -25,9 +25,9 @@
        langsung setelah login (last-page restore di app.js). Warning "preloaded
        but not used" lebih merepotkan daripada manfaat ~50ms first-nav.
        Modul tetap di-lazy-load via _loadModule + SW cache. -->
-  <link rel="stylesheet" href="css/base.css?v=20260810b"/>
+  <link rel="stylesheet" href="css/base.css?v=20261201a"/>
   <link rel="stylesheet" href="css/layout.css?v=20260810b"/>
-  <link rel="stylesheet" href="css/components.css?v=20261130a"/>
+  <link rel="stylesheet" href="css/components.css?v=20261201a"/>
   <link rel="stylesheet" href="css/tables.css?v=20260810b"/>
   <!-- Supabase SDK — async agar tidak block parse HTML.
        db.js._initClient() sudah punya dynamic fallback jika belum tersedia. -->
@@ -116,7 +116,7 @@
   <script src="js/ai-assistant.js?v=20260614b"            defer></script>
 
   <!-- Boot — modules dimuat lazily saat navigate ke halaman tersebut -->
-  <script src="js/app.js?v=20261201c"                 defer></script>
+  <script src="js/app.js?v=20261201d"                 defer></script>
 
   <!-- PWA: daftarkan Service Worker -->
   <script>

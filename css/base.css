@@ -173,3 +173,6 @@ code, .mono {
 }
 [data-theme="dark"] tbody tr:hover span,
 [data-theme="dark"] tbody tr:hover a { color: inherit !important; }
+
+/* === Loading spinner (inline SVG animation) === */
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
