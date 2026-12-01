@@ -2312,6 +2312,10 @@ const EmployeeModule = (() => {
     if (!el) return;
     const canFinance = Auth.can('emp_finance','view');
     const canEdit    = Auth.can('employee','edit');
+    // Edit payroll (ubah bonus/lembur/potongan setelah dibuat) sementara
+    // dikhususkan superadmin saja, terpisah dari canEdit yang masih berlaku
+    // untuk Generate/Hapus/Tandai Lunas.
+    const canEditPayroll = Auth.isSuperAdmin();
     if (!canFinance) {
       el.innerHTML = UI.empty({iconKey:'lock', title:'Akses Terbatas', desc:'Fitur payroll hanya untuk peran dengan akses keuangan'});
       return;
@@ -2348,6 +2352,9 @@ const EmployeeModule = (() => {
         ${canEdit?`<button class="btn btn-primary btn-sm" id="pay-generate-btn" onclick="EmployeeModule.generatePayroll()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14"/></svg>
           Generate${_payGrup?' Tgl '+_payGrup:''}
+        </button>
+        <button class="btn btn-sm" id="pay-batch-lunas-btn" style="display:none;background:rgba(34,197,94,.12);color:var(--success);border:1px solid rgba(34,197,94,.3)" onclick="EmployeeModule._markPayrollLunasBatch()">
+          ${Icons.use('check',{size:13})} Tandai Lunas
         </button>
         <button class="btn btn-danger btn-sm" id="pay-batch-del-btn" style="display:none" onclick="EmployeeModule._deletePayrollBatch()">
           🗑 Hapus Terpilih
@@ -2414,8 +2421,8 @@ const EmployeeModule = (() => {
                     <button class="btn-icon" title="Slip Gaji" onclick="EmployeeModule.openSlipGaji('${p.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     </button>
-                    ${canEdit?`
-                    <button class="btn-icon" title="Edit Bonus/Lembur/Potongan" onclick="EmployeeModule._editPayrollRow('${p.id}')">
+                    ${canEditPayroll?`
+                    <button class="btn-icon" title="Edit Bonus/Lembur/Potongan (superadmin)" onclick="EmployeeModule._editPayrollRow('${p.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></svg>
                     </button>`:''}
                     ${canEdit&&!isLunas?`
@@ -2447,13 +2454,20 @@ const EmployeeModule = (() => {
   }
 
   function _payUpdateBatch() {
-    const btn   = document.getElementById('pay-batch-del-btn');
-    if (!btn) return;
-    const count = document.querySelectorAll('.pay-check:checked').length;
-    btn.style.display = count > 0 ? 'inline-flex' : 'none';
-    btn.innerHTML = count > 0
-      ? `🗑 Hapus ${count} Terpilih`
-      : '';
+    const btn      = document.getElementById('pay-batch-del-btn');
+    const lunasBtn = document.getElementById('pay-batch-lunas-btn');
+    if (!btn && !lunasBtn) return;
+    const checkedIds = [...document.querySelectorAll('.pay-check:checked')].map(c => c.dataset.id);
+    const count = checkedIds.length;
+    if (btn) {
+      btn.style.display = count > 0 ? 'inline-flex' : 'none';
+      btn.innerHTML = count > 0 ? `🗑 Hapus ${count} Terpilih` : '';
+    }
+    if (lunasBtn) {
+      const belumLunas = checkedIds.filter(id => _payroll.find(p => p.id===id)?.statusPayroll !== 'Lunas').length;
+      lunasBtn.style.display = belumLunas > 0 ? 'inline-flex' : 'none';
+      lunasBtn.innerHTML = belumLunas > 0 ? `${Icons.use('check',{size:13})} Tandai Lunas (${belumLunas})` : '';
+    }
   }
 
   async function _deletePayrollBatch() {
@@ -2786,12 +2800,53 @@ const EmployeeModule = (() => {
     } catch(e) { Notify.error('Gagal', e.message); }
   }
 
-  async function _markPayrollLunas(payId) {
-    const p = _payroll.find(x => x.id === payId);
-    if (!p) return;
+  /** Inti proses tandai-lunas satu payroll — TANPA confirm dialog, TANPA
+   *  notify, TANPA renderPayroll (supaya bisa dipakai satuan maupun bulk).
+   *  Return { potHutang, logOk } kalau sukses, throw kalau save payroll gagal. */
+  async function _doMarkLunas(p) {
     const MONTH_NAMES = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
     const bulanNama  = MONTH_NAMES[(p.bulan||1)-1];
     const potHutang  = p.potonganHutang || 0;
+    p.statusPayroll = 'Lunas';
+    p.tglDibayar    = new Date().toISOString().split('T')[0];
+    const saved = await SecureWrite.savePayroll(p);
+    const i = _payroll.findIndex(x => x.id === p.id);
+    if (i >= 0) _payroll[i] = saved;
+
+    let logOk = true;
+    if (potHutang > 0) {
+      const logEntry = {
+        employeeId:  p.empId,
+        nama:        p.empNama,
+        tgl:         p.tglDibayar,
+        bulan:       p.bulan,
+        hutang:      0,
+        bayar:       potHutang,
+        ket:         'Potongan gaji ' + bulanNama + ' ' + p.tahun,
+        pj:          'Payroll',
+        konfirmasi:  'CONFIRMED',
+        payrollId:   p.id, // link balik ke payroll ini — dipakai _deletePayrollBatch
+                            // untuk ikut membatalkan catatan ini kalau payroll-nya dihapus
+      };
+      let logErr = null;
+      const savedLog = await DB.saveEmployeeLog(logEntry).catch(e => { logErr = e; return null; });
+      if (savedLog) {
+        _logs.push(savedLog);
+        _lbLocked.add(savedLog.id);
+        _lbSaveLocks();
+        _recalcHutang(p.empNama);
+      } else {
+        console.error('[Payroll] gagal catat kasbon:', p.empNama, logErr);
+        logOk = false;
+      }
+    }
+    return { potHutang, logOk };
+  }
+
+  async function _markPayrollLunas(payId) {
+    const p = _payroll.find(x => x.id === payId);
+    if (!p) return;
+    const potHutang = p.potonganHutang || 0;
     const ok = await Modal.confirm({
       title: 'Tandai Lunas?',
       message: `Gaji <strong>${p.empNama}</strong> sebesar <strong>${Utils.formatRupiah(p.totalGaji,false)}</strong> sudah dibayarkan?`
@@ -2799,44 +2854,56 @@ const EmployeeModule = (() => {
       confirmText: 'Ya, Lunas',
     });
     if (!ok) return;
-    p.statusPayroll = 'Lunas';
-    p.tglDibayar    = new Date().toISOString().split('T')[0];
     try {
-      const saved = await SecureWrite.savePayroll(p);
-      const i = _payroll.findIndex(x => x.id === payId);
-      if (i >= 0) _payroll[i] = saved;
-
-      // Auto-catat bayar hutang ke logbook jika ada potongan hutang
-      if (potHutang > 0) {
-        const logEntry = {
-          employeeId:  p.empId,
-          nama:        p.empNama,
-          tgl:         p.tglDibayar,
-          bulan:       p.bulan,
-          hutang:      0,
-          bayar:       potHutang,
-          ket:         'Potongan gaji ' + bulanNama + ' ' + p.tahun,
-          pj:          'Payroll',
-          konfirmasi:  'CONFIRMED',
-          payrollId:   p.id, // link balik ke payroll ini — dipakai _deletePayrollBatch
-                              // untuk ikut membatalkan catatan ini kalau payroll-nya dihapus
-        };
-        const savedLog = await DB.saveEmployeeLog(logEntry).catch(() => null);
-        if (savedLog) {
-          _logs.push(savedLog);
-          _lbLocked.add(savedLog.id);
-          _lbSaveLocks();
-          _recalcHutang(p.empNama);
-          Notify.success('Gaji ' + p.empNama + ' lunas ✓ · Bayar hutang ' + Utils.formatRupiah(potHutang,false) + ' dicatat di logbook');
-        } else {
-          Notify.success('Gaji ' + p.empNama + ' ditandai lunas ✓');
-        }
+      const { logOk } = await _doMarkLunas(p);
+      if (potHutang > 0 && logOk) {
+        Notify.success('Gaji ' + p.empNama + ' lunas ✓ · Bayar hutang ' + Utils.formatRupiah(potHutang,false) + ' dicatat di logbook');
+      } else if (potHutang > 0 && !logOk) {
+        // Dulu ini diam-diam bilang "ditandai lunas" seolah semuanya beres —
+        // padahal catatan kasbon-nya gagal tersimpan. Sekarang jujur: gaji
+        // tetap tercatat Lunas (itu sudah berhasil), tapi beri tahu
+        // potongan hutangnya BELUM tercatat supaya tidak silently hilang.
+        Notify.error('Gaji ' + p.empNama + ' lunas ✓, TAPI potongan hutang ' + Utils.formatRupiah(potHutang,false) + ' gagal dicatat di logbook',
+          'Catat manual di Logbook.');
       } else {
         Notify.success('Gaji ' + p.empNama + ' ditandai lunas ✓');
       }
-
       renderPayroll();
     } catch(e) { Notify.error('Gagal', e.message); }
+  }
+
+  /** Bulk: tandai Lunas semua payroll yang dicentang (skip yang sudah Lunas). */
+  async function _markPayrollLunasBatch() {
+    const checked = [...document.querySelectorAll('.pay-check:checked')];
+    if (!checked.length) return;
+    const ids = checked.map(c => c.dataset.id);
+    const targets = ids.map(id => _payroll.find(p => p.id === id)).filter(p => p && p.statusPayroll !== 'Lunas');
+    if (!targets.length) { Notify.info('Semua payroll yang dicentang sudah Lunas'); return; }
+    const totalGaji   = targets.reduce((s,p) => s + (p.totalGaji||0), 0);
+    const totalHutang = targets.reduce((s,p) => s + (p.potonganHutang||0), 0);
+    const ok = await Modal.confirm({
+      title: 'Tandai Lunas Semua?',
+      message: `Tandai <strong>${targets.length}</strong> payroll terpilih (total <strong>${Utils.formatRupiah(totalGaji,false)}</strong>) sebagai Lunas?`
+        + (totalHutang > 0 ? `<br><span style="font-size:12px;color:var(--warning)">⚠ Total potongan hutang ${Utils.formatRupiah(totalHutang,false)} akan otomatis dicatat di logbook.</span>` : ''),
+      confirmText: 'Ya, Lunas Semua',
+    });
+    if (!ok) return;
+    let success = 0, failed = 0, logFailed = 0;
+    for (const p of targets) {
+      try {
+        const { potHutang, logOk } = await _doMarkLunas(p);
+        success++;
+        if (potHutang > 0 && !logOk) logFailed++;
+      } catch(e) { failed++; console.warn('[Payroll] batch lunas failed:', p.empNama, e); }
+    }
+    renderPayroll();
+    if (failed) {
+      Notify.warning(success + ' dari ' + targets.length + ' berhasil ditandai Lunas', failed + ' gagal — periksa koneksi lalu coba lagi.');
+    } else if (logFailed) {
+      Notify.error(success + ' payroll ditandai Lunas', logFailed + ' catatan kasbon gagal tersimpan — cek manual di Logbook.');
+    } else {
+      Notify.success(success + ' payroll ditandai Lunas');
+    }
   }
 
   /* ============================================================
@@ -3152,7 +3219,7 @@ const EmployeeModule = (() => {
     renderAbsensi, _absSetMonth, _cycleAbsensi, _bulkAbsensi, openAbsensiModal, _absEmpChange, _submitAbsensi, _onFaceAbsensi,
     // Payroll
     renderPayroll, _paySetMonth, _paySetGrup, _paySelectAll, _payUpdateBatch, _deletePayrollBatch,
-    generatePayroll, openSlipGaji, printSlipGaji, _editPayrollRow, _submitPayrollEdit, _markPayrollLunas,
+    generatePayroll, openSlipGaji, printSlipGaji, _editPayrollRow, _submitPayrollEdit, _markPayrollLunas, _markPayrollLunasBatch,
     // Jadwal Shift
     renderJadwal, _cycleJadwal, _jadwalPrevWeek, _jadwalNextWeek, _jadwalThisWeek, _jadwalFillAll,
     _openJadwalModal, _saveJadwalModal, _deleteJadwal, _jmToggleShift,
