@@ -1445,9 +1445,6 @@ const EmployeeModule = (() => {
     const konfBadge = l.konfirmasi==='CONFIRMED'
       ? '<span class="badge badge-success" style="font-size:10px">✓</span>'
       : '<span class="badge badge-neutral" style="font-size:10px">—</span>';
-    const lockIcon  = isLocked
-      ? '<span style="color:var(--text-3);font-size:12px" title="Terkunci - klik untuk edit">🔒</span>'
-      : '<span style="color:var(--primary-h);font-size:12px" title="Klik untuk edit">✎</span>';
     const canEdit   = Auth.can('employee','edit');
     return `<tr id="lb-row-${l.id}" data-id="${l.id}"
       style="cursor:pointer"
@@ -1461,8 +1458,11 @@ const EmployeeModule = (() => {
       <td style="text-align:center">${konfBadge}</td>
       ${canEdit?`<td>
         <div style="display:flex;gap:3px;align-items:center">
-          ${lockIcon}
-          <button class="btn-icon" title="Hapus" onclick="event.stopPropagation();EmployeeModule.deleteLog('${l.id}')">
+          <button class="btn-icon" title="Edit entri ini" aria-label="Edit entri"
+            onclick="event.stopPropagation();EmployeeModule.${isLocked?'_lbUnlock':'_lbStartEdit'}('${l.id}')">
+            ${Icons.use('edit', {size:12})}
+          </button>
+          <button class="btn-icon" title="Hapus" aria-label="Hapus entri" onclick="event.stopPropagation();EmployeeModule.deleteLog('${l.id}')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14H6L5 6"/></svg>
           </button>
         </div>

@@ -84,7 +84,10 @@ Deno.serve(async (req) => {
         // Payroll baru (dari generatePayroll) belum punya id — generate di sini,
         // mirror perilaku js/db.js _save() yang auto-assign id kalau kosong.
         if (!rec.id) rec.id = crypto.randomUUID();
-        const minimal = { id: rec.id, data: JSON.stringify(rec), updated_at: new Date().toISOString() };
+        // emp_payroll TIDAK punya kolom updated_at (lihat NO_UPDATED_AT di
+        // js/db.js) — menyertakannya bikin PostgREST menolak dengan
+        // "Could not find the 'updated_at' column in the schema cache".
+        const minimal = { id: rec.id, data: JSON.stringify(rec) };
         // Pakai .select() array, bukan .single() — upsert yang tidak mengubah
         // apa pun bisa balas HTTP 204 (no content) dan .single() akan error
         // PGRST116 di situasi itu. Sama seperti pola di js/db.js _save().
