@@ -3223,10 +3223,26 @@ const EmployeeModule = (() => {
 
   function reArrangeLb() { _logs.sort((a,b)=>((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||''))); renderLogbook(); Notify.success('Data diurutkan berdasarkan tanggal'); }
 
+  // ── SEMENTARA: alat diagnostik untuk lacak bug kasbon-tidak-muncul ──
+  // Hapus setelah root cause ketemu. Panggil dari console:
+  //   EmployeeModule._debugLogbook()
+  function _debugLogbook() {
+    const payrollLogs = _logs.filter(l => l.payrollId);
+    return {
+      totalLogsInMemory: _logs.length,
+      payrollLinkedLogs: payrollLogs.length,
+      last3PayrollLogs: payrollLogs.slice(-3).map(l => ({id:l.id, nama:l.nama, bayar:l.bayar, payrollId:l.payrollId, tgl:l.tgl})),
+      activeTab: _activeTab,
+      logbookElExists: !!document.getElementById('emp-tab-logbook'),
+      logbookElHtmlLength: document.getElementById('emp-tab-logbook')?.innerHTML?.length || 0,
+      logbookElIsHidden: document.getElementById('emp-tab-logbook')?.classList?.contains('hidden'),
+    };
+  }
+
   return {
     init, switchTab, renderData, renderCard, renderLogbook, renderArsip, _deleteEmpFromArsip, reArrangeLb,
     _handleFotoUpload, _removeFoto, _handleKtpUpload, _removeKtp, _viewPhoto, _searchEmp, _renderDataTable, changeStatus, _setLbFilter, _resetLbFilter, migratePhotosFromLS,
-    _pickFoto, _pickKtp,
+    _pickFoto, _pickKtp, _debugLogbook,
     _lbStartEdit, _lbCommit, _lbCancelEdit, _lbUnlock, _lbLockAll, addLogRow, _recalcHutang, recalcAllHutang, _showLogDetail, goLbPage, setLbPerPage,
     setFilter, sortBy, viewCard, filterCards, _loadMoreCards,
     openEmpModal, _submitEmp, openLogModal, _submitLog, deleteLog,
