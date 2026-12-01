@@ -146,7 +146,6 @@ const DashboardModule = (() => {
 
   function _renderData(kas, employees, invItems, invoices, apList, tasks, _settings, {canKas, canEmployee, canEmpFinance, canInventory, canInvoice, canAP, canTask}) {
     const _ACTIVE_EMP = ['AKTIF','ACTIVE','aktif','active','Aktif','Tetap','Kontrak','Percobaan','Harian'];
-    const _ACTIVE_INV = ['AKTIF','ACTIVE','aktif','active','Aktif','Activated'];
 
     const totalMasuk  = kas.filter(k=>k.type==='Kas').reduce((s,k)=>s+(+k.jumlah||0),0);
     const totalKeluar = kas.filter(k=>k.type!=='Kas').reduce((s,k)=>s+(+k.jumlah||0),0);
@@ -163,12 +162,21 @@ const DashboardModule = (() => {
                             .sort((a,b)=>(+(b.sisaHutang??b.hutang)||0)-(+(a.sisaHutang??a.hutang)||0))
                             .slice(0,5);
 
-    const activeInvList = invItems.filter(p=>_ACTIVE_INV.includes(p.status));
+    // Inventory items pakai field boolean `aktif` (default true kalau belum
+    // diisi), BUKAN string `status` — dulu salah cek p.status (field yang
+    // tidak pernah ada di produk), jadi widget ini selalu 0/Rp0 walau ada
+    // banyak barang aktif. Harga pakai _weightedAvgPrice dulu (match formula
+    // "Nilai Stok" di inventory.js sendiri), fallback ke hargaSatuan.
+    const activeInvList = invItems.filter(p=>p.aktif!==false);
     const activeItems   = activeInvList.length;
-    const totalInvValue = activeInvList.reduce((s,p)=>s+(+(p.balance||p._stok)||0)*(+(p.harga||p.hargaSatuan)||0),0);
+    const totalInvValue = activeInvList.reduce((s,p)=>s+(+(p.balance||p._stok)||0)*(+(p._weightedAvgPrice||p.hargaSatuan)||0),0);
     const lowStock      = invItems.filter(p=>(+(p.balance||p._stok)||0)<=(+(p.stokMin)||0)).slice(0,8);
 
-    const invBelum  = invoices.filter(i=>i.status!=='LUNAS').reduce((s,i)=>s+(+i.total||0),0);
+    // invoice.js pakai status 'Paid'/'Unpaid' (BUKAN 'LUNAS' seperti AP) —
+    // dulu salah cek 'LUNAS' sehingga filter ini tidak pernah match apa pun,
+    // widget "Invoice Belum Lunas" jadi menjumlahkan SEMUA invoice (termasuk
+    // yang sudah lunas), bukan hanya yang belum terbayar.
+    const invBelum  = invoices.filter(i=>i.status!=='Paid').reduce((s,i)=>s+(+i.total||0),0);
     const apBelum   = apList.filter(a=>a.status!=='LUNAS').reduce((s,a)=>s+(+a.total||0),0);
     const taskOpen  = tasks.filter(t=>t.status!=='done'&&t.status!=='arsip').length;
     const recentKas = [...kas]
@@ -696,7 +704,7 @@ const DashboardModule = (() => {
     const suggestions = lowStock.map(p => {
       const stok = +(p._stok||p.balance||0);
       const min  = +(p.stokMin||0);
-      const harga = +(p.harga||p.hargaSatuan||p._weightedAvgPrice||p._hargaTerbaru||0);
+      const harga = +(p._weightedAvgPrice||p.hargaSatuan||p._hargaTerbaru||0);
       // Default safety multiplier: 2× minimum (bisa di-tune nanti per item)
       const target = Math.max(min * 2, min + Math.ceil(min * 0.5));
       const suggested = Math.max(Math.ceil(min), target - stok);
