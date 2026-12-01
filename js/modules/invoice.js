@@ -343,14 +343,20 @@ const InvoiceModule = (() => {
   function _renderAR() {
     let list = [..._invoices];
     if (_search) list = list.filter(i =>
-      i.customer.toLowerCase().includes(_search) ||
-      i.invoiceNum.toLowerCase().includes(_search) ||
+      (i.customer||'').toLowerCase().includes(_search) ||
+      (i.invoiceNum||'').toLowerCase().includes(_search) ||
       (i.customerId||'').toLowerCase().includes(_search));
-    if (_filterStatus !== 'all') list = list.filter(i => i.status === _filterStatus);
+    // "Overdue" bukan status yang pernah tersimpan di data (lihat _getOverdue —
+    // dihitung dinamis dari tanggal jatuh tempo), jadi filter-nya harus pakai
+    // set id yang sama persis, bukan samakan string status literal (dulu tidak
+    // akan pernah cocok — opsi "⚠ Overdue" di dropdown selalu hasil kosong).
+    const overdueIds = new Set(_getOverdue().map(i => i.id || i.invoiceNum));
+    if (_filterStatus === 'Overdue') list = list.filter(i => overdueIds.has(i.id || i.invoiceNum));
+    else if (_filterStatus !== 'all') list = list.filter(i => i.status === _filterStatus);
 
     const paid    = list.filter(i=>i.status==='Paid').length;
     const unpaid  = list.filter(i=>i.status==='Unpaid').length;
-    const overdue = list.filter(i=>i.status==='Overdue').length;
+    const overdue = list.filter(i=>overdueIds.has(i.id||i.invoiceNum)).length;
 
     return `
     <div class="inv-toolbar">
@@ -637,25 +643,6 @@ const InvoiceModule = (() => {
     return null;
   }
 
-  // Simpan perubahan nomor invoice ke becca_order_invoices
-  function _updateOrderInvNomor(oldNomor, newNomor) {
-    try {
-      const recs = JSON.parse(localStorage.getItem('becca_order_invoices') || '[]');
-      const idx = recs.findIndex(r => r.nomor === oldNomor);
-      if (idx >= 0) {
-        recs[idx].nomor = newNomor;
-        localStorage.setItem('becca_order_invoices', JSON.stringify(recs));
-      }
-      // Update becca_orders yang invoiceRef = oldNomor
-      const orders = _getOrders();
-      let changed = false;
-      orders.forEach(o => {
-        if (o.invoiceRef === oldNomor) { o.invoiceRef = newNomor; changed = true; }
-      });
-      if (changed) localStorage.setItem('becca_orders', JSON.stringify(orders));
-    } catch(e) { console.warn('updateOrderInvNomor error', e); }
-  }
-
   // Hitung nomor revisi: base + R suffix
   function _reviseNomor(nomor) {
     // Cari berapa R sudah ada
@@ -920,28 +907,45 @@ const InvoiceModule = (() => {
     });
     localStorage.setItem('becca_orders', JSON.stringify(allOrders));
 
-    // Update totals di becca_order_invoices
+    // Hitung ulang qty per kategori dari order yang sudah diupdate
+    const updatedOrders = allOrders.filter(o => orderRec.orderIds.includes(o.id));
+    const newTotals = {};
+    _ORDER_COLS.forEach(c => { newTotals[c.key] = updatedOrders.reduce((s,o)=>s+(Number(o[c.key])||0),0); });
+
+    // Hitung ulang total tagihan (qty baru × harga customer). Sebelumnya fungsi
+    // ini hanya merevisi nomor invoice + totals breakdown di shadow cache lokal,
+    // TANPA menyentuh inv.total/afterPph/sisa — akibatnya setelah "Simpan Revisi"
+    // rekap (page 1 cetak) sudah benar tapi invoice (page 2) & AR tetap menagih
+    // jumlah LAMA. Harus direkalkulasi bersamaan dengan nomor baru.
+    const custs    = _getCustomers();
+    const custData = custs.find(x => x.nama === inv.customer) || {};
+    const newSubtotal = _ORDER_COLS.reduce((s,col) => s + (newTotals[col.key]||0) * _custHarga(inv.customer, col.key), 0);
+    const newGrand = newSubtotal
+      + (custData.pb1   ? Math.round(newSubtotal*0.10) : 0)
+      - (custData.pph23 ? Math.round(newSubtotal*0.02) : 0);
+
+    // Update totals di becca_order_invoices (shadow cache lokal — fallback cross-device)
     try {
       const recs = JSON.parse(localStorage.getItem('becca_order_invoices')||'[]');
       const recIdx = recs.findIndex(r => r.nomor === oldNomor);
       if (recIdx >= 0) {
-        // Recalc totals dari order yang baru
-        const updatedOrders = allOrders.filter(o => orderRec.orderIds.includes(o.id));
-        const newTotals = {};
-        ['breakfast','shift1','spare1','ot1','snack1','shift2','spare2','ot2','snack2',
-         'shift3','spare3','ot3','snack3','snackBerat'].forEach(k => {
-          newTotals[k] = updatedOrders.reduce((s,o)=>s+(Number(o[k])||0),0);
-        });
         recs[recIdx].totals = newTotals;
         recs[recIdx].nomor  = newNomor;
         localStorage.setItem('becca_order_invoices', JSON.stringify(recs));
       }
     } catch(e) { console.warn('update order_invoices error', e); }
 
-    // Update di _invoices (in-memory)
+    // Update di _invoices (in-memory) — nomor, totals breakdown, DAN total
+    // tagihan harus ikut direvisi bersamaan supaya rekap & invoice tidak
+    // menampilkan angka yang berbeda, dan AR/pembayaran tidak stale.
     inv.invoiceNum = newNomor;
+    inv.totals     = newTotals;
+    inv.total      = newSubtotal;
+    inv.afterPph   = newGrand;
+    inv.sisa       = Math.max(0, newSubtotal - (inv.totalTerbayar||0));
+    inv.status     = (inv.totalTerbayar||0) >= newSubtotal ? 'Paid' : 'Unpaid';
 
-    // Sync ke DB: changed orders + invoice dengan nomor baru
+    // Sync ke DB: changed orders + invoice dengan nomor & total baru
     try {
       const changedOrderIds = new Set(Object.keys(changes));
       await Promise.all(allOrders.filter(o => changedOrderIds.has(o.id)).map(o => DB.saveOrder(Object.assign({}, o)).catch(()=>{})));
@@ -2060,7 +2064,13 @@ Telp: 0267-8407252 | admin@pangansentosa.com`
     const inv = _findInv(key);
     if (!inv) return;
     const label = inv.invoiceNum || inv.customer || key;
-    if (!confirm(`Hapus invoice "${label}"?\n\nData ini tidak dapat dikembalikan.`)) return;
+    const ok = await Modal.confirm({
+      title: 'Hapus Invoice',
+      message: `Hapus invoice <strong>${label}</strong>? Data ini tidak dapat dikembalikan.`,
+      confirmText: 'Hapus',
+      danger: true,
+    });
+    if (!ok) return;
 
     // Hapus dari _invoices
     _invoices = _invoices.filter(i => i.id !== key && i.invoiceNum !== key);

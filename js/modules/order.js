@@ -277,8 +277,9 @@ const OrderModule = (() => {
       const cells = _cols.map(col => {
         const m = _groupMeta[col.group||'cx'] || _groupMeta.cx;
         const val = o._custom ? (o._custom[col.key] !== undefined ? o._custom[col.key] : o[col.key]) : o[col.key];
+        const locked = col.editable === false;
         return `<td class="ord-td" style="background:${m.bg}">
-          <div class="ord-cell" ondblclick="OrderModule.startEdit('${oid}','${col.key}',this)" title="Double-klik untuk edit">${_c(val)}</div>
+          <div class="ord-cell" style="${locked?'cursor:default':''}" ${locked?'':`ondblclick="OrderModule.startEdit('${oid}','${col.key}',this)"`} title="${locked?'Kolom dikunci dari edit (lihat Kelola Kolom)':'Double-klik untuk edit'}">${_c(val)}</div>
         </td>`;
       }).join('');
 
@@ -315,7 +316,8 @@ const OrderModule = (() => {
     if (!ord) return;
     if (ord.invoiced) { Notify.warning('Order sudah di-invoice, tidak bisa diedit'); return; }
     const col = _cols.find(c => c.key === key);
-    const isNum = col ? col.editable : false;
+    if (col && col.editable === false) { Notify.warning('Kolom ini dikunci dari edit', 'Ubah di Kelola Kolom jika perlu.'); return; }
+    const isNum = key !== 'namaPerusahaan';
     const cur = key === 'namaPerusahaan' ? (ord[key]||'') : (col && col.custom) ? ((ord._custom||{})[key]||0) : (ord[key]||0);
     const orig = cell.innerHTML;
     const commit = (val) => {
@@ -323,7 +325,9 @@ const OrderModule = (() => {
       if (col && col.custom) { if(!ord._custom) ord._custom={}; ord._custom[key]=v; }
       else { ord[key] = v; }
       _save();
-      DB.saveOrder({...ord}).catch(e => console.warn('[Order] saveOrder edit:', e));
+      DB.saveOrder({...ord}).then(res => {
+        if (res && res._syncPending) Notify.error('Perubahan belum tersimpan ke server', 'Tersimpan lokal — akan dicoba lagi.');
+      }).catch(e => { console.warn('[Order] saveOrder edit:', e); Notify.error('Gagal simpan perubahan ke server'); });
       cell.innerHTML = isNum ? _c(v) : (v||'-');
       cell.ondblclick = () => startEdit(ordId, key, cell);
     };
@@ -357,7 +361,9 @@ const OrderModule = (() => {
   function editHeader(ci) {
     const col = _cols[ci];
     if (!col) return;
+    const mid = Utils.uid();
     Modal.open({
+      id: mid,
       title: 'Edit Nama Kolom',
       body: `
         <div class="form-group">
@@ -370,29 +376,28 @@ const OrderModule = (() => {
             ${Object.entries(_groupMeta).map(([k,v])=>`<option value="${k}" ${col.group===k?'selected':''}>${v.label}</option>`).join('')}
           </select>
         </div>`,
-      buttons: [
-        {label:'Batal', class:'btn-ghost', onclick:'Modal.close()'},
-        {label:'Simpan', class:'btn-primary', onclick:`OrderModule._saveHdr(${ci})`}
-      ]
+      footer: `
+        <button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
+        <button class="btn btn-primary" onclick="OrderModule._saveHdr(${ci},'${mid}')">Simpan</button>`,
     });
   }
 
-  function _saveHdr(ci) {
+  function _saveHdr(ci, mid) {
     const lbl = (document.getElementById('hl-label')?.value||'').trim();
     const grp = document.getElementById('hl-group')?.value;
     if (!lbl) { Notify.warning('Label tidak boleh kosong'); return; }
     _cols[ci].label = lbl;
     _cols[ci].group = grp;
     _saveCols();
-    Modal.close();
+    Modal.close(mid);
     _renderThead();
     _renderTbody();
     Notify.success('Nama kolom diperbarui');
   }
 
   /* ─── KELOLA KOLOM ─── */
-  function openColManager() {
-    const _buildColTable = () => _cols.map((c,i)=>`
+  function _colRowHtml(c, i) {
+    return `
       <tr style="border-bottom:1px solid var(--border);background:${i%2===0?'var(--surface)':'var(--surface2)'}">
         <td style="padding:6px 10px;font-family:var(--font-mono);font-size:10px;color:var(--text-3)">${c.key}</td>
         <td style="padding:5px 8px">
@@ -413,9 +418,18 @@ const OrderModule = (() => {
           <button onclick="OrderModule._removeCol(${i})"
             style="padding:3px 8px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.07);border-radius:5px;color:#ef4444;cursor:pointer;font-size:11px">Hapus</button>
         </td>
-      </tr>`).join('');
+      </tr>`;
+  }
+  function _buildColTable() { return _cols.map((c,i)=>_colRowHtml(c,i)).join(''); }
+  function _refreshColMgrTbody() {
+    const tbody = document.getElementById('col-mgr-tbody');
+    if (tbody) tbody.innerHTML = _buildColTable();
+  }
 
+  function openColManager() {
+    const mid = Utils.uid();
     Modal.open({
+      id: mid,
       title: '⚙ Kelola Kolom',
       size: 'modal-lg',
       body: `
@@ -456,23 +470,29 @@ const OrderModule = (() => {
               style="padding:6px 14px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">+ Tambah</button>
           </div>
         </div>`,
-      buttons: [
-        {label:'Tutup',        class:'btn-ghost',      onclick:'Modal.close()'},
-        {label:'Reset Default',class:'btn-secondary',  onclick:'OrderModule._resetCols()'},
-      ]
+      footer: `
+        <button class="btn btn-ghost" onclick="Modal.close('${mid}')">Tutup</button>
+        <button class="btn btn-secondary" onclick="OrderModule._resetCols()">Reset Default</button>`,
     });
   }
 
   function _setColLabel(i, v)    { if(v.trim()){_cols[i].label=v.trim();_saveCols();_renderThead();} }
   function _setColGroup(i, v)    { _cols[i].group=v;_saveCols();_renderThead(); }
-  function _setColEditable(i, v) { _cols[i].editable=v;_saveCols(); }
+  function _setColEditable(i, v) { _cols[i].editable=v;_saveCols();_renderTbody(); }
 
-  function _removeCol(i) {
-    if(!confirm(`Hapus kolom "${_cols[i].label}"?`)) return;
+  async function _removeCol(i) {
+    const ok = await Modal.confirm({
+      title: 'Hapus Kolom',
+      message: `Hapus kolom "${_cols[i].label}"?`,
+      confirmText: 'Hapus',
+      danger: true,
+    });
+    if (!ok) return;
     _cols = _cols.filter((c, idx) => idx !== i);
     _saveCols();
-    Modal.close();
-    _renderFull();
+    _refreshColMgrTbody();
+    _renderThead();
+    _renderTbody();
     Notify.success('Kolom dihapus');
   }
 
@@ -489,45 +509,27 @@ const OrderModule = (() => {
 
     _cols.push({key, label:lbl, group:grp, editable:true, custom:true});
     _saveCols();
-
-    // Update tbody in modal without closing
-    const tbody = document.getElementById('col-mgr-tbody');
-    if (tbody) {
-      tbody.innerHTML = _cols.map((c,i)=>`
-        <tr style="border-bottom:1px solid var(--border);background:${i%2===0?'var(--surface)':'var(--surface2)'}">
-          <td style="padding:6px 10px;font-family:var(--font-mono);font-size:10px;color:var(--text-3)">${c.key}</td>
-          <td style="padding:5px 8px">
-            <input value="${c.label}" maxlength="10"
-              style="width:80px;padding:4px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font-size:12px;color:var(--text);font-weight:600"
-              onchange="OrderModule._setColLabel(${i},this.value)">
-          </td>
-          <td style="padding:5px 8px">
-            <select onchange="OrderModule._setColGroup(${i},this.value)"
-              style="padding:4px 8px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font-size:11px;color:var(--text)">
-              ${Object.entries(_groupMeta).map(([k,v])=>`<option value="${k}" ${c.group===k?'selected':''}>${v.label}</option>`).join('')}
-            </select>
-          </td>
-          <td style="padding:5px 8px;text-align:center">
-            <input type="checkbox" ${c.editable?'checked':''} onchange="OrderModule._setColEditable(${i},this.checked)">
-          </td>
-          <td style="padding:5px 8px;text-align:center">
-            <button onclick="OrderModule._removeCol(${i})"
-              style="padding:3px 8px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.07);border-radius:5px;color:#ef4444;cursor:pointer;font-size:11px">Hapus</button>
-          </td>
-        </tr>`).join('');
-    }
+    _refreshColMgrTbody();
     if (keyEl) keyEl.value = '';
     if (lblEl) lblEl.value = '';
     _renderThead();
+    _renderTbody();
     Notify.success(`Kolom "${lbl}" ditambahkan`);
   }
 
-  function _resetCols() {
-    if(!confirm('Reset semua kolom ke default?')) return;
+  async function _resetCols() {
+    const ok = await Modal.confirm({
+      title: 'Reset Kolom',
+      message: 'Reset semua kolom ke default?',
+      confirmText: 'Reset',
+      danger: true,
+    });
+    if (!ok) return;
     _cols = JSON.parse(JSON.stringify(_defaultCols));
     _saveCols();
-    Modal.close();
-    _renderFull();
+    _refreshColMgrTbody();
+    _renderThead();
+    _renderTbody();
     Notify.success('Kolom direset');
   }
 
@@ -545,9 +547,17 @@ const OrderModule = (() => {
     if (!ok) return;
     _data = _data.filter(x=>x.id!==id);
     _save();
-    DB.deleteOrder(id).catch(e => console.warn('[Order] deleteOrder:', e));
     _renderTbody();
-    Notify.success('Order dihapus');
+    try {
+      await DB.deleteOrder(id);
+      Notify.success('Order dihapus');
+    } catch(e) {
+      console.warn('[Order] deleteOrder:', e);
+      _data.push(o);
+      _save();
+      _renderTbody();
+      Notify.error('Gagal menghapus order di server', 'Order dikembalikan — coba lagi.');
+    }
   }
 
   /* ─── TAMBAH ORDER ─── */
@@ -816,7 +826,9 @@ const OrderModule = (() => {
     }
     if (window._ordFormMid) { Modal.close(window._ordFormMid); delete window._ordFormMid; }
     _save();
-    DB.saveOrder({...newOrder}).catch(e => console.warn('[Order] saveOrder:', e));
+    DB.saveOrder({...newOrder}).then(res => {
+      if (res && res._syncPending) Notify.error('Order belum tersimpan ke server', 'Tersimpan lokal — akan dicoba lagi.');
+    }).catch(e => { console.warn('[Order] saveOrder:', e); Notify.error('Gagal simpan order ke server'); });
     _renderFull();
   }
 
