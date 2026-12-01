@@ -60,6 +60,10 @@ const EmployeeModule = (() => {
   let _jadwalFilling   = false; // guard: prevent concurrent _jadwalFillAll
   let _payGrup         = '';   // '' | '5' | '12' | '19' | '26' — payroll group filter
 
+  const _ACTIVE_STATUSES = ['AKTIF','ACTIVE','Active','Tetap'];
+  const _WARN_STATUSES   = ['Kontrak','CONTRACT','Percobaan'];
+  const _DANGER_STATUSES = ['RESIGN','Resign','Nonaktif'];
+
   const _EMP_COLORS = ['#6366f1','#8b5cf6','#ec4899','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6'];
   function _empColor(nama) {
     let h = 0;
@@ -101,6 +105,7 @@ const EmployeeModule = (() => {
         ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-logbook" data-tab="logbook" onclick="EmployeeModule.switchTab('logbook')">📋 Logbook</button>` : ''}
         <button class="tab-btn"        id="emp-tab-btn-absensi" data-tab="absensi" onclick="EmployeeModule.switchTab('absensi')">📅 Absensi</button>
         ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-payroll" data-tab="payroll" onclick="EmployeeModule.switchTab('payroll')">💰 Payroll</button>` : ''}
+        <button class="tab-btn"        id="emp-tab-btn-jadwal"  data-tab="jadwal"  onclick="EmployeeModule.switchTab('jadwal')">🗓 Jadwal Shift</button>
         <button class="tab-btn"        id="emp-tab-btn-arsip"   data-tab="arsip"   onclick="EmployeeModule.switchTab('arsip')">📁 Arsip</button>
       </div>
       <div id="emp-tab-data"></div>
@@ -108,6 +113,7 @@ const EmployeeModule = (() => {
       <div id="emp-tab-logbook" class="hidden"></div>
       <div id="emp-tab-absensi" class="hidden"></div>
       <div id="emp-tab-payroll" class="hidden"></div>
+      <div id="emp-tab-jadwal"  class="hidden"></div>
       <div id="emp-tab-arsip"   class="hidden"></div>
     `;
 
@@ -120,13 +126,14 @@ const EmployeeModule = (() => {
     if (_skelEl && !_employees.length) _skelEl.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-3)"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="animation:spin 1s linear infinite;opacity:.4"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><div style="margin-top:12px;font-size:13px">Memuat data karyawan...</div></div><style>@keyframes spin{to{transform:rotate(360deg)}}</style>';
 
     // Fetch all data (Pro plan — fast, realtime)
-    const [freshEmp, freshLogs, freshAbs, freshPay] = await Promise.all([
+    const [freshEmp, freshLogs, freshAbs, freshPay, freshJadwal] = await Promise.all([
       DB.getEmployees().catch(()=>[]),
       DB.getEmployeeLogs().catch(()=>[]),
       DB.getEmpAbsensi().catch(()=>[]),
       DB.getEmpPayroll().catch(()=>[]),
+      DB.getEmpJadwal().catch(()=>[]),
     ]);
-    _employees = freshEmp; _logs = _sortLogsNewest(freshLogs); _absensi = freshAbs; _payroll = freshPay;
+    _employees = freshEmp; _logs = _sortLogsNewest(freshLogs); _absensi = freshAbs; _payroll = freshPay; _jadwal = freshJadwal;
     _logs.forEach(l => _lbLocked.add(l.id));
     _lbSaveLocks();
     if (window.FaceAttendanceModule) FaceAttendanceModule.init(_employees, _absensi);
@@ -209,6 +216,9 @@ const EmployeeModule = (() => {
     const sortIcon = (field) => _sortField===field
       ? (_sortDir==='asc' ? ' ↑' : ' ↓') : ' ⇅';
 
+    // Log count per karyawan — 1 pass atas _logs (bukan 1 scan penuh PER baris karyawan)
+    const _logCountByEmpId = _computeLogCountMap(active);
+
     document.getElementById('emp-tab-data').innerHTML = `
       <!-- Stats cards: Aktif + per Departemen -->
       <div style="display:flex;gap:var(--s3);margin-bottom:var(--s4);flex-wrap:wrap">
@@ -218,11 +228,11 @@ const EmployeeModule = (() => {
         </div>
         ${depts.map(dept => {
           const count = active.filter(e=>(e.divisi||e.departemen)===dept).length;
-          const deptEsc = dept.replace(/'/g,"\'");
+          const deptEsc = dept.replace(/'/g,"\\'").replace(/"/g,'&quot;');
           const isActive = _filterDept === dept;
           return `<div style="background:${isActive?'var(--primary-bg)':'var(--surface)'};border:2px solid ${isActive?'var(--primary)':'var(--border)'};border-radius:var(--r-md);padding:12px 18px;min-width:120px;cursor:pointer;box-shadow:${isActive?'0 0 0 3px rgba(99,102,241,.15)':'0 1px 4px rgba(0,0,0,.08)'};transition:all .15s"
-            onclick="EmployeeModule.setFilter('dept','${deptEsc}')" title="Filter: ${dept}">
-            <div style="font-size:11px;color:${isActive?'var(--primary-h)':'var(--text-3)'};margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;font-weight:${isActive?'700':'400'}">${dept}</div>
+            onclick="EmployeeModule.setFilter('dept','${deptEsc}')" title="Filter: ${Utils.esc(dept)}">
+            <div style="font-size:11px;color:${isActive?'var(--primary-h)':'var(--text-3)'};margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;font-weight:${isActive?'700':'400'}">${Utils.esc(dept)}</div>
             <div style="font-size:18px;font-weight:700;color:var(--primary-h);font-family:var(--font-mono)">${count}</div>
           </div>`;
         }).join('')}
@@ -296,7 +306,7 @@ const EmployeeModule = (() => {
 
         <select class="form-control" style="width:160px" onchange="EmployeeModule.setFilter('dept',this.value)">
           <option value="">Semua Departemen</option>
-          ${depts.map(d=>`<option value="${d}" ${_filterDept===d?'selected':''}>${d}</option>`).join('')}
+          ${depts.map(d=>`<option value="${Utils.esc(d)}" ${_filterDept===d?'selected':''}>${Utils.esc(d)}</option>`).join('')}
         </select>
         <select class="form-control" style="width:130px" onchange="EmployeeModule.setFilter('grup',this.value)">
           <option value="">Semua Grup</option>
@@ -329,14 +339,11 @@ const EmployeeModule = (() => {
             <tbody>
               ${filtered.length ? filtered.map((emp, i) => {
                 // avatar handled by _empAvatar helper
-                const _ACTIVE_STATUSES = ['AKTIF','ACTIVE','Active','Tetap'];
-                const _WARN_STATUSES   = ['Kontrak','CONTRACT','Percobaan'];
-                const _DANGER_STATUSES = ['RESIGN','Resign','Nonaktif'];
                 const statusColor = _ACTIVE_STATUSES.includes(emp.status)?'badge-success'
                   : _WARN_STATUSES.includes(emp.status)?'badge-warning'
                   : _DANGER_STATUSES.includes(emp.status)?'badge-danger'
                   : 'badge-neutral';
-                const logCount = _logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama))).length;
+                const logCount = _logCountByEmpId[emp.id] || 0;
                 return `<tr style="cursor:pointer" onclick="EmployeeModule.viewCard('${emp.id}')"
                           onmouseover="this.style.background='var(--surface2)'"
                           onmouseout="this.style.background=''">
@@ -498,7 +505,7 @@ const EmployeeModule = (() => {
       : ['Kontrak','CONTRACT','Percobaan'].includes(emp.status)?'var(--warning)'
       : ['RESIGN','Resign'].includes(emp.status)?'var(--danger)'
       : 'var(--text-3)';
-    const empLogs    = _sortLogsNewest(_logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama)))).slice(0,3);
+    const empLogs    = _sortLogsNewest(_logs.filter(l=>l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))).slice(0,3);
     const canEdit    = Auth.can('employee','edit');
     const canFinance = Auth.can('emp_finance','view');
 
@@ -526,7 +533,7 @@ const EmployeeModule = (() => {
       <div style="padding:14px 16px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
           ${[
-            {l:'NIK',        v:emp.nik||emp.nip||'-'},
+            {l:'NIK',        v:Utils.esc(emp.nik||emp.nip||'-')},
             {l:'No. HP',     v:Utils.esc(emp.noHp||'-')},
             {l:'Tgl Join',   v:_fmtTgl(emp.tglJoin||emp.tgl_join||emp.tglMasuk)},
             ...(canFinance ? [
@@ -564,7 +571,7 @@ const EmployeeModule = (() => {
   }
 
   function _renderSingleCard(el, emp) {
-    const empLogs = _sortLogsNewest(_logs.filter(l=>((l.employeeId===emp.id||_nameMatch(l.nama,emp.nama))||_nameMatch(l.nama,emp.nama))));
+    const empLogs = _sortLogsNewest(_logs.filter(l=>l.employeeId===emp.id||_nameMatch(l.nama,emp.nama)));
     const canEdit    = Auth.can('employee','edit');
     const canFinance = Auth.can('emp_finance','view');
     const statusColor = ['AKTIF','ACTIVE','Active','Tetap'].includes(emp.status)?'var(--success)'
@@ -597,15 +604,15 @@ const EmployeeModule = (() => {
           </div>
           <div style="padding:16px">
             ${[
-              {l:'NIK',         v:emp.nik||emp.nip||'-'},
-              {l:'Panggilan',   v:emp.panggilan||'-'},
+              {l:'NIK',         v:Utils.esc(emp.nik||emp.nip||'-')},
+              {l:'Panggilan',   v:Utils.esc(emp.panggilan||'-')},
               {l:'Divisi',      v:Utils.esc(emp.divisi||emp.departemen||'-')},
-              {l:'Jabatan',     v:emp.jabatan||'-'},
+              {l:'Jabatan',     v:Utils.esc(emp.jabatan||'-')},
               {l:'No. HP',      v:Utils.esc(emp.noHp||'-')},
-              {l:'Tgl Lahir',   v:emp.tglLahir||'-'},
-              {l:'Tempat Lahir',v:emp.tempatLahir||'-'},
-              {l:'Agama',       v:emp.agama||'-'},
-              {l:'Pendidikan',  v:emp.pendidikan||'-'},
+              {l:'Tgl Lahir',   v:Utils.esc(emp.tglLahir||'-')},
+              {l:'Tempat Lahir',v:Utils.esc(emp.tempatLahir||'-')},
+              {l:'Agama',       v:Utils.esc(emp.agama||'-')},
+              {l:'Pendidikan',  v:Utils.esc(emp.pendidikan||'-')},
               {l:'Tgl Join',    v:emp.tglJoin||emp.tglMasuk||'-'},
               ...(canFinance ? [
                 {l:'Gaji Pokok',  v:(emp.gajiPokok||emp.gaji)?Utils.formatRupiah(emp.gajiPokok||emp.gaji):'-'},
@@ -613,8 +620,8 @@ const EmployeeModule = (() => {
                 {l:'Total Gaji',  v:emp.gaji?Utils.formatRupiah(emp.gaji):'-'},
                 {l:'Sisa Hutang', v:emp.sisaHutang?Utils.formatRupiah(emp.sisaHutang):'-'},
               ] : []),
-              {l:'No. Rekening',v:emp.noRek||'-'},
-              {l:'KTP',         v:emp.ktp||'-'},
+              {l:'No. Rekening',v:Utils.esc(emp.noRek||'-')},
+              {l:'KTP',         v:Utils.esc(emp.ktp||'-')},
             ].map(f=>`
               <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)">
                 <span style="font-size:12px;color:var(--text-3)">${f.l}</span>
@@ -731,7 +738,7 @@ const EmployeeModule = (() => {
         <select class="form-control" style="width:180px" id="lb-filter-nama"
           onchange="EmployeeModule._setLbFilter('nama',this.value)">
           <option value="">Semua Karyawan</option>
-          ${allNamas.map(n=>`<option value="${n}" ${_lbFilterNama===n?'selected':''}>${n}</option>`).join('')}
+          ${allNamas.map(n=>`<option value="${Utils.esc(n)}" ${_lbFilterNama===n?'selected':''}>${Utils.esc(n)}</option>`).join('')}
         </select>
         <select class="form-control" style="width:110px" id="lb-filter-bulan"
           onchange="EmployeeModule._setLbFilter('bulan',this.value)">
@@ -1521,7 +1528,7 @@ const EmployeeModule = (() => {
     const namaOpts = allNamas.map(n=>`<option value="${Utils.esc(n)}" ${l.nama===n?'selected':''}>${Utils.esc(n)}</option>`).join('');
     const bulanOpts = MONTHS.map(m=>`<option value="${m}" ${String(l.bulan)===m?'selected':''}>${BULAN_LABEL[m]}</option>`).join('');
     const inp = (field, val, type='text', extra='') =>
-      `<input data-f="${field}" type="${type}" value="${val||''}" ${extra}
+      `<input data-f="${field}" type="${type}" value="${Utils.esc(val||'')}" ${extra}
         style="width:100%;border:none;outline:none;background:transparent;padding:0 4px;font-size:12px;font-family:inherit"
         onkeydown="if(event.key==='Enter'){event.preventDefault();EmployeeModule._lbCommit('${l.id}');}
                    if(event.key==='Escape'){EmployeeModule._lbCancelEdit('${l.id}');}">`;
@@ -1657,14 +1664,13 @@ const EmployeeModule = (() => {
       return;
     }
 
+    const _logCountByEmpId2 = _computeLogCountMap(active);
     tbody.innerHTML = filtered.map((emp, i) => {
-      const _ACTIVE_STATUSES = ['AKTIF','ACTIVE','Active','Tetap'];
-      const _WARN_STATUSES   = ['Kontrak','CONTRACT','Percobaan'];
-      const _DANGER_STATUSES = ['RESIGN','Resign','Nonaktif'];
       const statusColor = _ACTIVE_STATUSES.includes(emp.status)?'badge-success'
         : _WARN_STATUSES.includes(emp.status)?'badge-warning'
         : _DANGER_STATUSES.includes(emp.status)?'badge-danger'
         : 'badge-neutral';
+      const logCount = _logCountByEmpId2[emp.id] || 0;
       return `<tr style="cursor:pointer" onclick="EmployeeModule.viewCard('${emp.id}')"
                   onmouseover="this.style.background='var(--surface2)'"
                   onmouseout="this.style.background=''">
@@ -1705,6 +1711,10 @@ const EmployeeModule = (() => {
             <button class="btn-icon" title="Edit" onclick="EmployeeModule.openEmpModal('${emp.id}')">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4z"/></svg>
             </button>
+            <button class="btn-icon" title="Log (${logCount})" onclick="EmployeeModule.openLogModal('',('${emp.id}'))"
+              style="${logCount?'color:var(--primary-h)':''}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+            </button>
           </div>
         </td>` : ''}
       </tr>`;
@@ -1742,8 +1752,8 @@ const EmployeeModule = (() => {
     const names = [...new Set(_logs.map(l=>l.nama).filter(n=>n&&empNames.has(n)))];
     for (const nama of names) {
       const logsForEmp  = _logs.filter(l=>l.nama===nama);
-      const totalH = logsForEmp.reduce((s,l)=>s+(l.hutang||0),0);
-      const totalB = logsForEmp.reduce((s,l)=>s+(l.bayar||0),0);
+      const totalH = logsForEmp.reduce((s,l)=>s+(l.hutang||(l.jenis==='BERHUTANG'?l.jumlah:0)||0),0);
+      const totalB = logsForEmp.reduce((s,l)=>s+(l.bayar||(l.jenis==='BAYAR HUTANG'?l.jumlah:0)||0),0);
       const sisa   = Math.max(0,totalH-totalB);
       const emp    = _employees.find(e=>e.nama===nama);
       if (emp && emp.sisaHutang !== sisa) {
@@ -1929,6 +1939,29 @@ const EmployeeModule = (() => {
     return a.trim().toLowerCase() === b.trim().toLowerCase();
   }
 
+  /** Hitung jumlah log per karyawan — 1 pass atas _logs, bukan 1 filter()
+   *  penuh PER karyawan (dulu O(logs × karyawan) di renderData/_renderDataTable).
+   *  Semantik IDENTIK dgn filter lama: log dihitung utk karyawan e jika
+   *  l.employeeId===e.id ATAU _nameMatch(l.nama,e.nama) — 1 log bisa
+   *  ikut dihitung utk >1 karyawan kalau ada nama kembar (edge case lama,
+   *  dipertahankan apa adanya, bukan hal baru). */
+  function _computeLogCountMap(emps) {
+    const byNameLower = {};
+    emps.forEach(e => {
+      const key = (e.nama||'').trim().toLowerCase();
+      if (key) (byNameLower[key] = byNameLower[key] || []).push(e.id);
+    });
+    const counts = {};
+    _logs.forEach(l => {
+      const matched = new Set();
+      if (l.employeeId) matched.add(l.employeeId);
+      const nameKey = (l.nama||'').trim().toLowerCase();
+      if (nameKey && byNameLower[nameKey]) byNameLower[nameKey].forEach(id => matched.add(id));
+      matched.forEach(id => { counts[id] = (counts[id]||0) + 1; });
+    });
+    return counts;
+  }
+
   function _fmtTgl(d) {
     if (!d) return '-';
     const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -2086,7 +2119,7 @@ const EmployeeModule = (() => {
                 }).join('');
                 const header = `<tr>
                   <td colspan="${colCount}" style="position:sticky;left:0;background:var(--surface2);padding:5px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);border-top:1px solid var(--border)">
-                    ${div} <span style="font-weight:400;opacity:.7">(${divisiMap[div].length})</span>
+                    ${Utils.esc(div)} <span style="font-weight:400;opacity:.7">(${divisiMap[div].length})</span>
                   </td>
                 </tr>`;
                 return header + rows;
@@ -2600,15 +2633,16 @@ const EmployeeModule = (() => {
       });
       const hariAlpha   = empAbs.filter(a => a.status==='A').length;
       const gajiPokok   = emp.gajiPokok || emp.gaji || 0;
+      const tunjangan   = emp.gajiPokok ? (emp.tunjangan || 0) : 0; // emp.gaji (fallback legacy) sudah termasuk tunjangan
       const gajiPerHari = hariKerja > 0 ? Math.round(gajiPokok / hariKerja) : 0;
       const potAbsensi  = hariAlpha * gajiPerHari;
       const sisaHutang  = emp.sisaHutang || 0;
       const potHutang   = Math.min(sisaHutang, Math.floor(gajiPokok * 0.5));
-      const totalGaji   = Math.max(0, gajiPokok - potAbsensi - potHutang);
+      const totalGaji   = Math.max(0, gajiPokok + tunjangan - potAbsensi - potHutang);
       const rec = {
         empId: emp.id, empNama: emp.nama,
         bulan: month, tahun: year,
-        gajiPokok, potonganAbsensi: potAbsensi, potonganHutang: potHutang,
+        gajiPokok, tunjangan, potonganAbsensi: potAbsensi, potonganHutang: potHutang,
         bonus: 0, lembur: 0, totalGaji,
         statusPayroll: 'Draft', hariKerja, hariAlpha,
         periodeStart: range.start, periodeEnd: range.end,
@@ -2688,6 +2722,7 @@ const EmployeeModule = (() => {
             <span>Gaji Pokok (${p.hariKerja||'-'} hari kerja)</span>
             <span style="font-weight:600;font-family:monospace">${Utils.formatRupiah(p.gajiPokok||0,false)}</span>
           </div>
+          ${(p.tunjangan||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Tunjangan</span><span style="font-weight:600;font-family:monospace">${Utils.formatRupiah(p.tunjangan,false)}</span></div>`:''}
           ${(p.bonus||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Bonus</span><span style="font-weight:600;font-family:monospace;color:var(--success)">${Utils.formatRupiah(p.bonus,false)}</span></div>`:''}
           ${(p.lembur||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Lembur</span><span style="font-weight:600;font-family:monospace;color:var(--success)">${Utils.formatRupiah(p.lembur,false)}</span></div>`:''}
         </div>
@@ -2749,6 +2784,7 @@ const EmployeeModule = (() => {
       </div>
       <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:6px">Pendapatan</div>
       ${row('Gaji Pokok ('+(p.hariKerja||'-')+' hari kerja)', Utils.formatRupiah(p.gajiPokok||0,false))}
+      ${(p.tunjangan||0)>0?row('Tunjangan', Utils.formatRupiah(p.tunjangan,false)):''}
       ${(p.bonus||0)>0?row('Bonus', Utils.formatRupiah(p.bonus,false), false, '#16a34a'):''}
       ${(p.lembur||0)>0?row('Lembur', Utils.formatRupiah(p.lembur,false), false, '#16a34a'):''}
       ${((p.potonganAbsensi||0)+(p.potonganHutang||0))>0?`
@@ -2804,7 +2840,7 @@ const EmployeeModule = (() => {
     p.potonganAbsensi = parseInt(fd.get('potonganAbsensi'))||0;
     p.potonganHutang  = parseInt(fd.get('potonganHutang'))||0;
     p.ket             = fd.get('ket')||'';
-    p.totalGaji = Math.max(0, (p.gajiPokok||0) - p.potonganAbsensi - p.potonganHutang + p.bonus + p.lembur);
+    p.totalGaji = Math.max(0, (p.gajiPokok||0) + (p.tunjangan||0) - p.potonganAbsensi - p.potonganHutang + p.bonus + p.lembur);
     try {
       const saved = await SecureWrite.savePayroll(p);
       const i = _payroll.findIndex(x => x.id === payId);
@@ -3086,7 +3122,7 @@ const EmployeeModule = (() => {
                 }).join('');
                 const header = `<tr>
                   <td colspan="${colCount}" style="position:sticky;left:0;background:var(--surface2);padding:5px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);border-top:1px solid var(--border)">
-                    ${div} <span style="font-weight:400;opacity:.7">(${divisiMap[div].length})</span>
+                    ${Utils.esc(div)} <span style="font-weight:400;opacity:.7">(${divisiMap[div].length})</span>
                   </td>
                 </tr>`;
                 return header + rows;
