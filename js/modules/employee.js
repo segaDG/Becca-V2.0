@@ -834,7 +834,17 @@ const EmployeeModule = (() => {
     // baru (ditambahkan ke akhir _logs) cuma kelihatan kalau user klik
     // "Re-arrange" manual, kalau tidak bisa "nyasar" ke halaman pagination
     // lain dan terlihat seperti tidak pernah tersimpan padahal datanya ada.
-    logs = logs.sort((a,b) => ((b.tanggal||b.tgl||'')).localeCompare((a.tanggal||a.tgl||'')));
+    // Tie-breaker pakai posisi index asli (bukan cuma tanggal) — localeCompare
+    // menganggap tanggal yang SAMA itu "setara" dan tidak menukar urutannya
+    // (stable sort), jadi entri yg baru di-push ke akhir array tetap di
+    // bawah grup tanggalnya sendiri kalau cuma dibandingkan tanggal saja.
+    logs = logs
+      .map((l, idx) => ({ l, idx }))
+      .sort((a, b) => {
+        const dateCmp = (b.l.tanggal||b.l.tgl||'').localeCompare(a.l.tanggal||a.l.tgl||'');
+        return dateCmp !== 0 ? dateCmp : b.idx - a.idx;
+      })
+      .map(x => x.l);
 
     if (!logs.length) return `<tr><td colspan="${cols}" style="text-align:center;padding:40px;color:var(--text-3)">Belum ada log</td></tr>`;
 
