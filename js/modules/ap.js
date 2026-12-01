@@ -186,7 +186,7 @@ const APModule = (() => {
       <!-- TABLE -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain">
-          <table style="width:100%;border-collapse:collapse;min-width:960px" id="ap-main-table" data-grid-select
+          <table style="width:100%;border-collapse:collapse;min-width:960px" id="ap-main-table" data-grid-select>
             <thead>
               <tr style="background:var(--surface2);border-bottom:2px solid var(--border)">
                 <th style="padding:10px 12px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);width:36px">#</th>
@@ -315,14 +315,14 @@ const APModule = (() => {
   : '<td></td>';
 
       const _le = _lastEditMap[r.id];
-      const _leTip = _le ? ' title="Terakhir diedit: '+_le.by+' · '+Utils.timeAgo(_le.at)+'"' : '';
+      const _leTip = _le ? ' title="Terakhir diedit: '+Utils.esc(_le.by)+' · '+Utils.timeAgo(_le.at)+'"' : '';
       return '<tr id="ap-row-'+r.id+'"'+_leTip+' style="border-bottom:.5px solid var(--border);'+(st==='LUNAS'?'background:rgba(16,185,129,.06)':'')+'">'
         +'<td style="'+tdR+';width:36px">'+( i+1)+'</td>'
         +'<td style="'+tdL+';white-space:nowrap">'+fmtDate(r.tgl_transaksi||r.tgl)+'</td>'
-        +'<td style="'+tdL+'">'+(r.vendor||r.supplier||r.supplier_nama||'-')+'</td>'
-        +'<td style="'+tdL+'">'+(r.item||r.keterangan||'-')+'</td>'
+        +'<td style="'+tdL+'">'+Utils.esc(r.vendor||r.supplier||r.supplier_nama||'-')+'</td>'
+        +'<td style="'+tdL+'">'+Utils.esc(r.item||r.keterangan||'-')+'</td>'
         +'<td style="'+tdR+'">'+(r.qty ? Number(r.qty).toLocaleString('id-ID') : '-')+'</td>'
-        +'<td style="'+tdL+'">'+(r.satuan||'-')+'</td>'
+        +'<td style="'+tdL+'">'+Utils.esc(r.satuan||'-')+'</td>'
         +'<td style="'+tdR+'">'+((r.hargaSatuan||r.harga_satuan) ? Utils.formatRupiah(r.hargaSatuan||r.harga_satuan) : '-')+'</td>'
         +'<td style="'+tdR+';font-weight:600">'+Utils.formatRupiah(r.total)+'</td>'
         +(canEdit
@@ -331,7 +331,7 @@ const APModule = (() => {
         +(canEdit
           ? '<td style="'+tdC+'"><select data-ap-st="'+r.id+'" style="border:none;background:'+badgeC+'15;color:'+badgeC+';padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;cursor:pointer;outline:none" onchange="APModule._apQuickSave(\''+r.id+'\',\'status\',this.value,this)"><option value="BELUM"'+(st==='BELUM'?' selected':'')+'>BELUM</option><option value="LUNAS"'+(st==='LUNAS'?' selected':'')+'>LUNAS</option></select></td>'
           : '<td style="'+tdC+'">'+badge+'</td>')
-        +'<td style="'+tdC+'">'+(r.kodeAP?'<span style="font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.1);padding:2px 6px;border-radius:6px;white-space:nowrap">'+r.kodeAP+'</span>':'-')+'</td>'
+        +'<td style="'+tdC+'">'+(r.kodeAP?'<span style="font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.1);padding:2px 6px;border-radius:6px;white-space:nowrap">'+Utils.esc(r.kodeAP)+'</span>':'-')+'</td>'
         +acts
         +'</tr>';
     }).join('');
@@ -436,7 +436,7 @@ const APModule = (() => {
   function openModal(editId = null) {
     const existing = editId ? _ap.find(r => r.id === editId) : null;
     const d = existing || { tgl: Utils.today ? Utils.today() : '', status: 'BELUM' };
-    const suppOpts = _suppliers.map(s => `<option value="${s.nama}" ${d.supplier===s.nama?'selected':''}>${s.nama}</option>`).join('');
+    const suppOpts = _suppliers.map(s => `<option value="${Utils.esc(s.nama)}" ${d.supplier===s.nama?'selected':''}>${Utils.esc(s.nama)}</option>`).join('');
     const mid = Utils.uid(); Modal.open({ id: mid,
       title: editId ? 'Edit AP' : 'Tambah Account Payable',
       body: `
@@ -460,7 +460,7 @@ const APModule = (() => {
           </div>
           <div class="form-group">
             <label class="form-label">Keterangan / Item</label>
-            <input name="keterangan" class="form-control" placeholder="Nama barang / keterangan" value="${d.keterangan||d.ket||''}">
+            <input name="keterangan" class="form-control" placeholder="Nama barang / keterangan" value="${Utils.esc(d.keterangan||d.ket||'')}">
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -516,14 +516,14 @@ const APModule = (() => {
         <div style="border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px;margin-bottom:8px">
           <div style="display:flex;align-items:flex-start;justify-content:space-between">
             <div>
-              <div style="font-weight:700;font-size:13px">${s.nama||'-'}</div>
+              <div style="font-weight:700;font-size:13px">${Utils.esc(s.nama||'-')}</div>
               <div style="font-size:11px;color:var(--text-3);margin-top:2px">
-                ${s.alamat ? '<span>📍 '+s.alamat+'</span> · ' : ''}
-                ${s.noHp   ? '<span>📞 '+s.noHp+'</span> · '   : ''}
-                ${s.email  ? '<span>✉️ '+s.email+'</span>'      : ''}
+                ${s.alamat ? '<span>📍 '+Utils.esc(s.alamat)+'</span> · ' : ''}
+                ${s.noHp   ? '<span>📞 '+Utils.esc(s.noHp)+'</span> · '   : ''}
+                ${s.email  ? '<span>✉️ '+Utils.esc(s.email)+'</span>'      : ''}
               </div>
               ${s.bank||s.noRek ? `<div style="font-size:11px;color:var(--text-3);margin-top:2px">
-                🏦 ${s.bank||''} ${s.noRek||''}
+                🏦 ${Utils.esc(s.bank||'')} ${Utils.esc(s.noRek||'')}
               </div>` : ''}
             </div>
             <div style="display:flex;gap:4px">
@@ -543,56 +543,56 @@ const APModule = (() => {
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Nama Supplier <span class="req">*</span></label>
-              <input name="nama" class="form-control" value="${editSupp.nama||''}" required>
+              <input name="nama" class="form-control" value="${Utils.esc(editSupp.nama||'')}" required>
             </div>
             <div class="form-group" style="max-width:120px">
               <label class="form-label">Kode Supplier</label>
-              <input name="supplierCode" class="form-control" value="${editSupp.supplierCode||''}" placeholder="01, 02...">
+              <input name="supplierCode" class="form-control" value="${Utils.esc(editSupp.supplierCode||'')}" placeholder="01, 02...">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">No. HP / Telepon</label>
-              <input name="noHp" class="form-control" value="${editSupp.noHp||''}">
+              <input name="noHp" class="form-control" value="${Utils.esc(editSupp.noHp||'')}">
             </div>
             <div class="form-group">
               <label class="form-label">Bidang / Kategori</label>
-              <input name="kategori" class="form-control" value="${editSupp.kategori||''}" placeholder="Contoh: Bahan Baku, Kemasan, Jasa">
+              <input name="kategori" class="form-control" value="${Utils.esc(editSupp.kategori||'')}" placeholder="Contoh: Bahan Baku, Kemasan, Jasa">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Kota</label>
-              <input name="kota" class="form-control" value="${editSupp.kota||''}">
+              <input name="kota" class="form-control" value="${Utils.esc(editSupp.kota||'')}">
             </div>
             <div class="form-group" style="flex:2">
               <label class="form-label">Alamat</label>
-              <input name="alamat" class="form-control" value="${editSupp.alamat||''}">
+              <input name="alamat" class="form-control" value="${Utils.esc(editSupp.alamat||'')}">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Nama Bank</label>
-              <input name="bank" class="form-control" value="${editSupp.bank||''}" placeholder="BCA, Mandiri, BNI...">
+              <input name="bank" class="form-control" value="${Utils.esc(editSupp.bank||'')}" placeholder="BCA, Mandiri, BNI...">
             </div>
             <div class="form-group">
               <label class="form-label">No. Rekening</label>
-              <input name="noRek" class="form-control" value="${editSupp.noRek||''}">
+              <input name="noRek" class="form-control" value="${Utils.esc(editSupp.noRek||'')}">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Atas Nama Rekening</label>
-              <input name="atasNama" class="form-control" value="${editSupp.atasNama||''}">
+              <input name="atasNama" class="form-control" value="${Utils.esc(editSupp.atasNama||'')}">
             </div>
             <div class="form-group">
               <label class="form-label">NPWP</label>
-              <input name="npwp" class="form-control" value="${editSupp.npwp||''}">
+              <input name="npwp" class="form-control" value="${Utils.esc(editSupp.npwp||'')}">
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">Catatan</label>
-            <textarea name="catatan" class="form-control" rows="2">${editSupp.catatan||''}</textarea>
+            <textarea name="catatan" class="form-control" rows="2">${Utils.esc(editSupp.catatan||'')}</textarea>
           </div>
         </form>
       ` : `
@@ -683,7 +683,7 @@ const APModule = (() => {
     _suppliers.push(saved);
     document.getElementById('sup-list-wrap')?.insertAdjacentHTML('beforeend', `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-        <span>${saved.nama}</span>
+        <span>${Utils.esc(saved.nama)}</span>
         <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="APModule._deleteSupplier('${saved.id}')">Hapus</button>
       </div>
     `);
@@ -796,17 +796,17 @@ const APModule = (() => {
               return `<tr style="cursor:pointer" onclick="APModule.showSupplierDetail('${s.id}')"
                 onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
                 <td class="text-muted">${i+1}</td>
-                <td style="font-family:var(--font-mono);font-weight:700;text-align:center">${s.supplierCode||'-'}</td>
+                <td style="font-family:var(--font-mono);font-weight:700;text-align:center">${Utils.esc(s.supplierCode||'-')}</td>
                 <td>
-                  <div style="font-weight:700">${s.nama||'-'}</div>
-                  ${s.alamat ? `<div style="font-size:11px;color:var(--text-3)">📍 ${s.alamat}</div>` : ''}
+                  <div style="font-weight:700">${Utils.esc(s.nama||'-')}</div>
+                  ${s.alamat ? `<div style="font-size:11px;color:var(--text-3)">📍 ${Utils.esc(s.alamat)}</div>` : ''}
                 </td>
-                <td><span class="badge badge-neutral">${s.data?.bidang||s.kategori||'-'}</span></td>
-                <td class="text-muted">${s.kontak||s.data?.hp||s.noHp||'-'}</td>
-                <td class="text-muted text-small">${s.data?.kota||s.kota||'-'}</td>
-                <td class="text-muted">${s.data?.bank||s.bank||'-'}</td>
-        <td class="text-muted">${s.data?.no_rekening||s.noRekening||s.noRek||'-'}</td>
-                <td class="text-muted">${s.data?.nama_rekening||s.atasNama||'-'}</td>
+                <td><span class="badge badge-neutral">${Utils.esc(s.data?.bidang||s.kategori||'-')}</span></td>
+                <td class="text-muted">${Utils.esc(s.kontak||s.data?.hp||s.noHp||'-')}</td>
+                <td class="text-muted text-small">${Utils.esc(s.data?.kota||s.kota||'-')}</td>
+                <td class="text-muted">${Utils.esc(s.data?.bank||s.bank||'-')}</td>
+        <td class="text-muted">${Utils.esc(s.data?.no_rekening||s.noRekening||s.noRek||'-')}</td>
+                <td class="text-muted">${Utils.esc(s.data?.nama_rekening||s.atasNama||'-')}</td>
                 <td class="num" style="font-family:var(--font-mono)">${totalAP>0?Utils.formatRupiah(totalAP,true):'-'}</td>
                 <td class="num" style="font-family:var(--font-mono);color:${sisa>0?'var(--danger)':'var(--text-3)'}">
                   ${sisa>0?Utils.formatRupiah(sisa,true):'-'}
@@ -847,11 +847,11 @@ const APModule = (() => {
           <div style="width:52px;height:52px;border-radius:10px;background:rgba(99,102,241,.15);
                       color:var(--primary-h);display:flex;align-items:center;justify-content:center;
                       font-size:22px;font-weight:800;flex-shrink:0">
-            ${s.nama?.substring(0,1).toUpperCase()||'?'}
+            ${Utils.esc(s.nama?.substring(0,1).toUpperCase()||'?')}
           </div>
           <div style="flex:1">
-            <div style="font-size:18px;font-weight:700;color:var(--heading)">${s.nama}</div>
-            <div style="font-size:12px;color:var(--text-3)">${s.kategori||''} ${s.alamat?'· 📍'+s.alamat:''}</div>
+            <div style="font-size:18px;font-weight:700;color:var(--heading)">${Utils.esc(s.nama||'')}</div>
+            <div style="font-size:12px;color:var(--text-3)">${Utils.esc(s.kategori||'')} ${s.alamat?'· 📍'+Utils.esc(s.alamat):''}</div>
           </div>
           <div style="text-align:right">
             <div style="font-size:10px;color:var(--text-3)">Sisa Hutang</div>
@@ -867,14 +867,14 @@ const APModule = (() => {
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:var(--s2)">Informasi Supplier</div>
             <table style="width:100%;border-collapse:collapse;font-size:13px">
               ${[
-                {l:'No. HP',        v: s.noHp||'-'},
-                {l:'Kota',          v: s.kota||'-'},
-                {l:'Alamat',        v: s.alamat||'-'},
-                {l:'Bank',          v: s.bank||'-'},
-                {l:'No. Rekening',  v: s.noRek||'-'},
-                {l:'Atas Nama',     v: s.atasNama||'-'},
-                {l:'NPWP',          v: s.npwp||'-'},
-                {l:'Catatan',       v: s.catatan||'-'},
+                {l:'No. HP',        v: Utils.esc(s.noHp||'-')},
+                {l:'Kota',          v: Utils.esc(s.kota||'-')},
+                {l:'Alamat',        v: Utils.esc(s.alamat||'-')},
+                {l:'Bank',          v: Utils.esc(s.bank||'-')},
+                {l:'No. Rekening',  v: Utils.esc(s.noRek||'-')},
+                {l:'Atas Nama',     v: Utils.esc(s.atasNama||'-')},
+                {l:'NPWP',          v: Utils.esc(s.npwp||'-')},
+                {l:'Catatan',       v: Utils.esc(s.catatan||'-')},
               ].map(r=>`<tr>
                 <td style="padding:6px 8px;color:var(--text-3);border-bottom:1px solid var(--border);width:40%">${r.l}</td>
                 <td style="padding:6px 8px;font-weight:500;border-bottom:1px solid var(--border)">${r.v}</td>
@@ -918,7 +918,7 @@ const APModule = (() => {
                     const sc    = _isLunas(a)?'badge-success':_st(a)==='CICILAN'?'badge-warning':'badge-danger';
                     return `<tr>
                       <td style="padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap">${a.tgl?a.tgl.split('-').reverse().join('/'):'-'}</td>
-                      <td style="padding:5px 8px;border-bottom:1px solid var(--border)">${a.keterangan||'-'}</td>
+                      <td style="padding:5px 8px;border-bottom:1px solid var(--border)">${Utils.esc(a.keterangan||'-')}</td>
                       <td style="padding:5px 8px;border-bottom:1px solid var(--border);text-align:right;font-family:var(--font-mono)">${Utils.formatRupiah(a.total||0)}</td>
                       <td style="padding:5px 8px;border-bottom:1px solid var(--border);text-align:right;font-family:var(--font-mono);color:${sisaA>0?'var(--danger)':'var(--success)'}">${sisaA>0?Utils.formatRupiah(sisaA):'-'}</td>
                       <td style="padding:5px 8px;border-bottom:1px solid var(--border);text-align:center">
@@ -1013,50 +1013,50 @@ const APModule = (() => {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Nama Supplier <span class="req">*</span></label>
-            <input name="nama" class="form-control" value="${s.nama||''}" required>
+            <input name="nama" class="form-control" value="${Utils.esc(s.nama||'')}" required>
           </div>
           <div class="form-group">
             <label class="form-label">Kategori / Jenis</label>
-            <input name="kategori" class="form-control" value="${s.kategori||''}">
+            <input name="kategori" class="form-control" value="${Utils.esc(s.kategori||'')}">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">No. HP / Telepon</label>
-            <input name="noHp" class="form-control" value="${s.noHp||''}">
+            <input name="noHp" class="form-control" value="${Utils.esc(s.noHp||'')}">
           </div>
           <div class="form-group">
             <label class="form-label">Email</label>
-            <input name="email" type="email" class="form-control" value="${s.email||''}">
+            <input name="email" type="email" class="form-control" value="${Utils.esc(s.email||'')}">
           </div>
         </div>
         <div class="form-group">
           <label class="form-label">Alamat</label>
-          <input name="alamat" class="form-control" value="${s.alamat||''}">
+          <input name="alamat" class="form-control" value="${Utils.esc(s.alamat||'')}">
         </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Nama Bank</label>
-            <input name="bank" class="form-control" value="${s.bank||''}">
+            <input name="bank" class="form-control" value="${Utils.esc(s.bank||'')}">
           </div>
           <div class="form-group">
             <label class="form-label">No. Rekening</label>
-            <input name="noRek" class="form-control" value="${s.noRek||''}">
+            <input name="noRek" class="form-control" value="${Utils.esc(s.noRek||'')}">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Atas Nama Rekening</label>
-            <input name="atasNama" class="form-control" value="${s.atasNama||''}">
+            <input name="atasNama" class="form-control" value="${Utils.esc(s.atasNama||'')}">
           </div>
           <div class="form-group">
             <label class="form-label">NPWP</label>
-            <input name="npwp" class="form-control" value="${s.npwp||''}">
+            <input name="npwp" class="form-control" value="${Utils.esc(s.npwp||'')}">
           </div>
         </div>
         <div class="form-group">
           <label class="form-label">Catatan</label>
-          <textarea name="catatan" class="form-control" rows="2">${s.catatan||''}</textarea>
+          <textarea name="catatan" class="form-control" rows="2">${Utils.esc(s.catatan||'')}</textarea>
         </div>
       </form>`,
       footer: `
@@ -1172,6 +1172,8 @@ const APModule = (() => {
       const C = COLORS[vIdx % COLORS.length];
       vIdx++;
       const vId = 'v-'+vIdx;
+      const supNameEsc = Utils.esc(supName);
+      const supNameJs  = supName.replace(/'/g,"\\'").replace(/"/g,'&quot;');
 
       // Vendor header — bold colored banner
       rowsHtml +=
@@ -1179,22 +1181,22 @@ const APModule = (() => {
         +'<td colspan="7" style="padding:0">'
           +'<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:'+C+';color:#fff;margin-top:'+(vIdx>1?'12px':'0')+';border-radius:10px 10px 0 0">'
             +'<div style="display:flex;align-items:center;gap:12px">'
-              +'<label class="no-print" style="display:flex;align-items:center;gap:6px;cursor:pointer" title="Pilih semua item '+supName+'">'
-                +'<input type="checkbox" data-vname="'+supName+'" onchange="APModule._vapSelectVendor(\''+supName+'\',this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:white">'
+              +'<label class="no-print" style="display:flex;align-items:center;gap:6px;cursor:pointer" title="Pilih semua item '+supNameEsc+'">'
+                +'<input type="checkbox" data-vname="'+supNameEsc+'" onchange="APModule._vapSelectVendor(\''+supNameJs+'\',this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:white">'
               +'</label>'
               +'<div style="width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.2);'
                 +'font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--font-mono)" title="Vendor #'+vIdx+'">'
                 +vIdx
               +'</div>'
               +'<div>'
-                +'<div style="font-weight:800;font-size:15px;letter-spacing:.01em">'+supName
-                  +(sup?.supplierCode?'<span style="opacity:.5;font-size:11px;margin-left:6px;font-weight:600">#'+sup.supplierCode+'</span>':'')
+                +'<div style="font-weight:800;font-size:15px;letter-spacing:.01em">'+supNameEsc
+                  +(sup?.supplierCode?'<span style="opacity:.5;font-size:11px;margin-left:6px;font-weight:600">#'+Utils.esc(sup.supplierCode)+'</span>':'')
                 +'</div>'
-                +'<div style="font-size:11px;opacity:.8;margin-top:2px">'+(sup?.kategori||'Supplier')+'</div>'
+                +'<div style="font-size:11px;opacity:.8;margin-top:2px">'+Utils.esc(sup?.kategori||'Supplier')+'</div>'
                 +(sup?.bank?'<div style="display:flex;gap:12px;margin-top:4px;font-size:13px;font-weight:700;opacity:1">'
-                  +'<span>🏦 '+sup.bank+'</span>'
-                  +(sup?.noRek?'<span style="font-family:var(--font-mono);letter-spacing:.03em;font-weight:700">'+sup.noRek+'</span>':'')
-                  +(sup?.atasNama?'<span style="font-weight:700">a/n '+sup.atasNama+'</span>':'')
+                  +'<span>🏦 '+Utils.esc(sup.bank)+'</span>'
+                  +(sup?.noRek?'<span style="font-family:var(--font-mono);letter-spacing:.03em;font-weight:700">'+Utils.esc(sup.noRek)+'</span>':'')
+                  +(sup?.atasNama?'<span style="font-weight:700">a/n '+Utils.esc(sup.atasNama)+'</span>':'')
                 +'</div>':'')
               +'</div>'
             +'</div>'
@@ -1225,18 +1227,18 @@ const APModule = (() => {
         const stripe    = ri%2 ? C+'0d' : C+'06';
         const isUnpaid  = !_isLunas(r);
         const kodeCell  = r.kodeAP
-          ? '<span style="font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:6px;white-space:nowrap">'+r.kodeAP+'</span>'
+          ? '<span style="font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:6px;white-space:nowrap">'+Utils.esc(r.kodeAP)+'</span>'
           : '-';
         rowsHtml +=
           '<tr style="background:'+stripe+';border-bottom:1px solid '+C+'15;border-left:3px solid '+C+'">'
           +'<td class="no-print" style="padding:8px;text-align:center;width:36px">'
             +(isUnpaid
-              ? '<input type="checkbox" data-vid="'+r.id+'" data-vname="'+supName+'"'
+              ? '<input type="checkbox" data-vid="'+r.id+'" data-vname="'+supNameEsc+'"'
                 +(_vapChecked.has(r.id)?' checked':'')
                 +' onchange="APModule._vapToggle(\''+r.id+'\',this.checked)" style="width:14px;height:14px;cursor:pointer">'
               : '')
           +'</td>'
-          +'<td style="padding:10px 20px;font-size:12px;font-weight:600;color:var(--text)">'+(r.item||r.keterangan||'-')+'</td>'
+          +'<td style="padding:10px 20px;font-size:12px;font-weight:600;color:var(--text)">'+Utils.esc(r.item||r.keterangan||'-')+'</td>'
           +'<td style="padding:10px 16px;font-size:11px;color:var(--text-2)">'+tglFmt+'</td>'
           +'<td style="padding:10px 16px;font-size:11px;color:var(--text-2);font-family:var(--font-mono)">'
             +((r.qty)?Number(r.qty).toLocaleString('id',{minimumFractionDigits:(r.qty)%1?2:0})+' '+((r.satuan||'')||''):'-')
@@ -1576,11 +1578,11 @@ const APModule = (() => {
   }
 
   function _apRowEdit(r) {
-    const supOpts = _suppliers.map(s=>'<option value="'+s.nama+'" '+(r.supplier===s.nama?'selected':'')+'>'+s.nama+'</option>').join('');
+    const supOpts = _suppliers.map(s=>'<option value="'+Utils.esc(s.nama)+'" '+(r.supplier===s.nama?'selected':'')+'>'+Utils.esc(s.nama)+'</option>').join('');
     const curSt   = _st(r);
     const stOpts  = ['BELUM','LUNAS'].map(s=>'<option value="'+s+'" '+(curSt===s?'selected':'')+'>'+s+'</option>').join('');
     const eid = (r.id||'').replace(/'/g,'');
-    const inp = (f,v,t,ex) => '<input data-f="'+f+'" data-eid="'+eid+'" type="'+(t||'text')+'" value="'+(v===0?0:v||'')+'" '+(ex||'')+' style="width:100%;border:none;outline:none;background:transparent;padding:0 4px;font-size:12px;font-family:inherit" onkeydown="APModule._apKey(event)">';
+    const inp = (f,v,t,ex) => '<input data-f="'+f+'" data-eid="'+eid+'" type="'+(t||'text')+'" value="'+Utils.esc(v===0?0:v||'')+'" '+(ex||'')+' style="width:100%;border:none;outline:none;background:transparent;padding:0 4px;font-size:12px;font-family:inherit" onkeydown="APModule._apKey(event)">';
     const p = 'padding:6px 8px;';
     return '<tr id="ap-row-'+eid+'" style="background:rgba(99,102,241,.06);outline:2px solid var(--primary);outline-offset:-1px">'
       +'<td style="'+p+'text-align:center"><div style="display:flex;gap:2px;justify-content:center">'
@@ -2388,23 +2390,32 @@ const APModule = (() => {
 
     const MONTHS_CSV = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
     const fmtTgl = s => { if(!s) return ''; const d=new Date(s+'T00:00:00'); return d.toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}); };
-    const esc = v => '"' + String(v||'').replace(/"/g,'""') + '"';
+    // Cegah CSV/formula injection — Excel/Sheets menjalankan cell yang diawali
+    // =/+/-/@ sebagai formula. Prefix dgn apostrof, HANYA utk kolom teks bebas
+    // (vendor/keterangan/item/satuan) — jangan sentuh kolom angka (qty/harga/
+    // total bisa legitimately negatif utk entri koreksi/retur).
+    const esc = v => '"' + String(v==null?'':v).replace(/"/g,'""') + '"';
+    const escText = v => {
+      let s = String(v==null?'':v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return esc(s);
+    };
 
     // Detail transaksi
     const header = ['Tanggal','Vendor','Keterangan','Item','Qty','Satuan','Harga Satuan','Total','Jatuh Tempo','Tgl Bayar','Status'];
     const csvRows = rows.map(r => [
-      fmtTgl(r.tgl_transaksi||r.tgl),
-      r.vendor||r.supplier_nama||r.supplier||'',
-      r.keterangan||'',
-      r.item||'',
-      r.qty||'',
-      r.satuan||'',
-      r.hargaSatuan||'',
-      r.total||0,
-      fmtTgl(r.jatuhTempo),
-      fmtTgl(r.tgl_bayar),
-      (r.status||'').toUpperCase()||'BELUM LUNAS',
-    ].map(esc).join(','));
+      esc(fmtTgl(r.tgl_transaksi||r.tgl)),
+      escText(r.vendor||r.supplier_nama||r.supplier||''),
+      escText(r.keterangan||''),
+      escText(r.item||''),
+      esc(r.qty||''),
+      escText(r.satuan||''),
+      esc(r.hargaSatuan||''),
+      esc(r.total||0),
+      esc(fmtTgl(r.jatuhTempo)),
+      esc(fmtTgl(r.tgl_bayar)),
+      esc((r.status||'').toUpperCase()||'BELUM LUNAS'),
+    ].join(','));
 
     // Pivot: Total per Bulan per Supplier
     const pvVMap = {}, pvMonthSet = new Set();
@@ -2424,7 +2435,7 @@ const APModule = (() => {
     const pvRows    = pvVendors.map(v => {
       const rowTotals = pvMonths.map(m => pvVMap[v][m]||0);
       const rowTotal  = rowTotals.reduce((s,x)=>s+x,0);
-      return [v, ...rowTotals, rowTotal].map(esc).join(',');
+      return [escText(v), ...[...rowTotals, rowTotal].map(esc)].join(',');
     });
     const pvFooter  = ['TOTAL', ...pvMonths.map(m => pvVendors.reduce((s,v)=>s+(pvVMap[v][m]||0),0)),
       pvVendors.reduce((s,v)=>s+Object.values(pvVMap[v]).reduce((ss,x)=>ss+x,0),0)].map(esc).join(',');
@@ -2484,7 +2495,7 @@ const APModule = (() => {
   }
 
   function _vapSelectVendor(vendorName, checked) {
-    document.querySelectorAll('#vap-table input[type="checkbox"][data-vid][data-vname="'+vendorName+'"]').forEach(cb => {
+    document.querySelectorAll('#vap-table input[type="checkbox"][data-vid][data-vname="'+CSS.escape(vendorName)+'"]').forEach(cb => {
       cb.checked = checked;
       _vapToggle(cb.dataset.vid, checked);
     });

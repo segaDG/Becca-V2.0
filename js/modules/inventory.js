@@ -542,16 +542,16 @@ const InventoryModule = (() => {
                   <tr>
                     <td class="text-muted text-small">${i_abs+1}</td>
                     <td>
-                      <div class="font-semibold">${item.nama}</div>
-                      ${item.keterangan ? `<div class="text-small text-muted">${item.keterangan}</div>` : ''}
+                      <div class="font-semibold">${Utils.esc(item.nama)}</div>
+                      ${item.keterangan ? `<div class="text-small text-muted">${Utils.esc(item.keterangan)}</div>` : ''}
                     </td>
-                    <td><span class="badge badge-neutral">${item.kategori||'-'}</span></td>
-                    <td class="num text-small" style="color:var(--success)">${+stockIn.toFixed(2)} ${item.satuan||''}</td>
-                    <td class="num text-small" style="color:var(--danger)">${+stockOut.toFixed(2)} ${item.satuan||''}</td>
+                    <td><span class="badge badge-neutral">${Utils.esc(item.kategori||'-')}</span></td>
+                    <td class="num text-small" style="color:var(--success)">${+stockIn.toFixed(2)} ${Utils.esc(item.satuan||'')}</td>
+                    <td class="num text-small" style="color:var(--danger)">${+stockOut.toFixed(2)} ${Utils.esc(item.satuan||'')}</td>
                     <td class="num font-semibold" style="color:${isEmpty?'var(--danger)':isLow?'var(--warning)':'var(--success)'}">
-                      ${+stok.toFixed(2)} ${item.satuan||''}
+                      ${+stok.toFixed(2)} ${Utils.esc(item.satuan||'')}
                     </td>
-                    <td class="num text-muted text-small">${+min.toFixed(2)} ${item.satuan||''}</td>
+                    <td class="num text-muted text-small">${+min.toFixed(2)} ${Utils.esc(item.satuan||'')}</td>
                     <td class="num text-small" title="${(() => {
                       const masuk = _logs.filter(l=>l.itemId===item.id && l.jenis==='MASUK' && l.harga>0).sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||''));
                       if (!masuk.length) return 'Belum ada data harga';
@@ -888,7 +888,7 @@ const InventoryModule = (() => {
             `<input type="checkbox" ${isChecked?'checked':''} onchange="InventoryModule._toggleSyncCheck('${formId}',${i})"
               style="width:15px;height:15px;accent-color:#10b981;cursor:pointer">`}
         </td>
-        <td style="padding:5px 6px;font-weight:600;font-size:11px${noMatch?';color:#ef4444;text-decoration:line-through':''}">${it.item||''}</td>
+        <td style="padding:5px 6px;font-weight:600;font-size:11px${noMatch?';color:#ef4444;text-decoration:line-through':''}">${Utils.esc(it.item||'')}</td>
         <td style="padding:5px 6px;text-align:right;font-family:var(--font-mono);font-size:11px;font-weight:700">${baseQty}</td>
         <td style="padding:4px 3px;text-align:center">
           <input type="number" min="0" step="1" value="${baseQty}" data-sync-idx="${i}" data-item="${itemKey}" data-harga="${_n(it.hargaSatuan)}" data-orig="${baseQty}"
@@ -1125,7 +1125,7 @@ const InventoryModule = (() => {
             `<input type="checkbox" ${isChecked?'checked':''} onchange="InventoryModule._toggleBPSyncCheck('${docId}',${i})"
               style="width:15px;height:15px;accent-color:#0891b2;cursor:pointer">`}
         </td>
-        <td style="padding:5px 6px;font-weight:600;font-size:11px${noMatch?';color:#ef4444;text-decoration:line-through':''}">${it.item||''}</td>
+        <td style="padding:5px 6px;font-weight:600;font-size:11px${noMatch?';color:#ef4444;text-decoration:line-through':''}">${Utils.esc(it.item||'')}</td>
         <td style="padding:5px 6px;text-align:right;font-family:var(--font-mono);font-size:11px;font-weight:700">${_n(it.aktQty)}</td>
         <td style="padding:5px 6px;text-align:center;font-size:10px;color:var(--text-3)">${it.satuan||''}</td>
         <td style="padding:5px 6px;text-align:right;font-family:var(--font-mono);font-size:11px">Rp ${Math.round(_n(it.aktHarga)).toLocaleString('id')}</td>
@@ -1251,7 +1251,7 @@ const InventoryModule = (() => {
         ${syncedLogs.length > 0 ? `<div style="margin-top:10px;padding:10px;background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.2);border-radius:8px">
           <div style="font-weight:700;color:#ef4444;margin-bottom:4px">⚠ ${syncedLogs.length} item MASUK akan dihapus dari Activity Line:</div>
           <div style="max-height:150px;overflow-y:auto;font-size:11px;color:var(--text-2)">
-            ${syncedLogs.map(l => `• ${l.itemNama} — ${l.jumlah} ${l.satuan||''}`).join('<br>')}
+            ${syncedLogs.map(l => `• ${Utils.esc(l.itemNama)} — ${l.jumlah} ${Utils.esc(l.satuan||'')}`).join('<br>')}
           </div>
           <div style="font-size:11px;color:#ef4444;margin-top:6px;font-weight:600">Stok inventory akan berkurang sesuai jumlah yang dihapus.</div>
         </div>` : '<p style="color:var(--text-3);margin-top:8px">Belum ada item yang ter-sync.</p>'}
@@ -1514,7 +1514,7 @@ const InventoryModule = (() => {
     const isBPSync = isSync && (r.syncTag||'').startsWith('bp_');
     const syncClass = isBPSync ? ' iv-bp-synced' : isSync ? ' iv-synced' : '';
     const _le = _lastEditMap[r.id];
-    const _leTip = _le ? `Terakhir diedit: ${_le.by} · ${Utils.timeAgo(_le.at)}` : '';
+    const _leTip = _le ? `Terakhir diedit: ${Utils.esc(_le.by)} · ${Utils.timeAgo(_le.at)}` : '';
     return `<tr class="iv-view${syncClass}" id="iv-row-${r.id}" data-id="${r.id}"
               ${_leTip ? `title="${_leTip}"` : ''}
               ${canEdit && !_invLocked.has(r.id) ? `ondblclick="InventoryModule.startLogEdit('${r.id}',event.target.closest('td')?.dataset?.field)"` : ''}>
@@ -1526,7 +1526,7 @@ const InventoryModule = (() => {
         </div>
       </td>
       <td data-field="ivf-tgl-${r.id}"><div class="ivc">${r.tgl?(r.tgl.split('-').reverse().join('-')):''}</div></td>
-      <td data-field="ivf-item-txt-${r.id}"><div class="ivc">${r.itemNama||''}${isBPSync?'<span style="font-size:8px;background:rgba(8,145,178,.15);color:#0891b2;padding:1px 4px;border-radius:3px;margin-left:4px;font-weight:700;vertical-align:middle">PASAR</span>':isSync?'<span style="font-size:8px;background:rgba(139,92,246,.15);color:#8b5cf6;padding:1px 4px;border-radius:3px;margin-left:4px;font-weight:700;vertical-align:middle">SYNC</span>':''}</div></td>
+      <td data-field="ivf-item-txt-${r.id}"><div class="ivc">${Utils.esc(r.itemNama||'')}${isBPSync?'<span style="font-size:8px;background:rgba(8,145,178,.15);color:#0891b2;padding:1px 4px;border-radius:3px;margin-left:4px;font-weight:700;vertical-align:middle">PASAR</span>':isSync?'<span style="font-size:8px;background:rgba(139,92,246,.15);color:#8b5cf6;padding:1px 4px;border-radius:3px;margin-left:4px;font-weight:700;vertical-align:middle">SYNC</span>':''}</div></td>
       <td data-field="ivf-jenis-${r.id}"><div class="ivc"><span class="badge" style="background:${jColor}18;color:${jColor};border:1px solid ${jColor}40;font-size:10px">${r.jenis||''}</span></div></td>
       <td data-field="ivf-jumlah-${r.id}" class="iv-num"><div class="ivc">${r.jumlah||0}</div></td>
       <td data-field="ivf-harga-${r.id}" class="iv-num"><div class="ivc">${r.harga?Utils.formatRupiah(r.harga):'-'}</div></td>
@@ -1537,9 +1537,9 @@ const InventoryModule = (() => {
           :r.hpp===false||r.hpp==='tidak'?'<span style="font-size:11px;color:var(--text-3)">Non-HPP</span>'
           :'<span style="font-size:11px;font-weight:600;color:var(--success)">HPP</span>'}
       </div></td>
-      <td data-field="ivf-sup-${r.id}"><div class="ivc">${r.pengambil||''}</div></td>
-      <td data-field="ivf-pj-${r.id}"><div class="ivc">${r.penanggungJawab||''}</div></td>
-      <td data-field="ivf-cat-${r.id}"><div class="ivc">${r.catatan||''}</div></td>
+      <td data-field="ivf-sup-${r.id}"><div class="ivc">${Utils.esc(r.pengambil||'')}</div></td>
+      <td data-field="ivf-pj-${r.id}"><div class="ivc">${Utils.esc(r.penanggungJawab||'')}</div></td>
+      <td data-field="ivf-cat-${r.id}"><div class="ivc">${Utils.esc(r.catatan||'')}</div></td>
       ${canEdit?`<td>
         <div style='display:flex;gap:2px;align-items:center'>
           ${_invLocked.has(r.id)?
@@ -2312,7 +2312,7 @@ const InventoryModule = (() => {
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Nama Barang <span class="req">*</span></label>
-              <input name="nama" class="form-control" value="${d.nama||''}" required placeholder="Nama bahan/barang">
+              <input name="nama" class="form-control" value="${Utils.esc(d.nama||'')}" required placeholder="Nama bahan/barang">
             </div>
             <div class="form-group">
               <label class="form-label">Kategori</label>
@@ -2324,7 +2324,7 @@ const InventoryModule = (() => {
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Satuan <span class="req">*</span></label>
-              <input name="satuan" class="form-control" list="inv-sat-list" value="${d.satuan||''}" required>
+              <input name="satuan" class="form-control" list="inv-sat-list" value="${Utils.esc(d.satuan||'')}" required>
               <datalist id="inv-sat-list">${SATUANS.map(s=>`<option value="${s}">`).join('')}</datalist>
             </div>
             <div class="form-group">
@@ -2338,7 +2338,7 @@ const InventoryModule = (() => {
           </div>
           <div class="form-group">
             <label class="form-label">Keterangan</label>
-            <input name="keterangan" class="form-control" value="${d.keterangan||d.ket||''}" placeholder="Opsional">
+            <input name="keterangan" class="form-control" value="${Utils.esc(d.keterangan||d.ket||'')}" placeholder="Opsional">
           </div>
           <div class="form-group">
             <label class="form-label">Status Barang</label>
@@ -2387,7 +2387,7 @@ const InventoryModule = (() => {
     const item = _itemLookup.get(String(id)) || _items.find(i => String(i.id) === String(id));
     const ok = await Modal.confirm({
       title: 'Hapus Barang',
-      message: `Hapus <strong>${item?.nama || 'barang ini'}</strong> secara permanen?<br><span style="font-size:12px;color:var(--text-muted)">Seluruh riwayat transaksi terkait juga akan tetap ada.</span>`,
+      message: `Hapus <strong>${Utils.esc(item?.nama || 'barang ini')}</strong> secara permanen?<br><span style="font-size:12px;color:var(--text-muted)">Seluruh riwayat transaksi terkait juga akan tetap ada.</span>`,
       danger: true,
       confirmText: 'Hapus'
     });
@@ -2405,7 +2405,7 @@ const InventoryModule = (() => {
   /* ===================== MODAL: TRANSAKSI STOK ===================== */
   function openTransaksiModal(preItemId = null, preJenis = '') {
     const itemOpts = _items.map(it =>
-      `<option value="${it.id}" ${preItemId===it.id?'selected':''}>${it.nama} (${it.satuan||''})</option>`
+      `<option value="${it.id}" ${preItemId===it.id?'selected':''}>${Utils.esc(it.nama)} (${Utils.esc(it.satuan||'')})</option>`
     ).join('');
     const mid = Utils.uid();
     Modal.open({ id: mid,
@@ -2596,13 +2596,13 @@ const InventoryModule = (() => {
                 return `
                 <tr style="${stok<=0?'background:rgba(239,68,68,.05)':''}">
                   <td class="text-muted">${i+1}</td>
-                  <td class="font-semibold">${item.nama}<div style="font-size:10px;color:var(--text-3);font-weight:400">${item.kategori||''}</div></td>
+                  <td class="font-semibold">${Utils.esc(item.nama)}<div style="font-size:10px;color:var(--text-3);font-weight:400">${Utils.esc(item.kategori||'')}</div></td>
                   <td class="num" style="color:${stok<=0?'var(--danger)':'var(--warning)'};font-weight:700">
-                    ${_fmtNum(stok)}${item.stokMin?'<span style="color:var(--text-3);font-weight:400"> / '+_fmtNum(item.stokMin)+'</span>':''}<div style="font-size:9px;color:var(--text-3);font-weight:400">${item.satuan||''}</div>
+                    ${_fmtNum(stok)}${item.stokMin?'<span style="color:var(--text-3);font-weight:400"> / '+_fmtNum(item.stokMin)+'</span>':''}<div style="font-size:9px;color:var(--text-3);font-weight:400">${Utils.esc(item.satuan||'')}</div>
                   </td>
-                  <td class="num" style="font-family:var(--font-mono);color:var(--text-2)">${s.avgDaily ? _fmtNum(s.avgDaily) + ' '+(item.satuan||'') : '—'}<div style="font-size:9px;color:var(--text-3)">avg 30 hari</div></td>
-                  <td class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--primary-h)">${_fmtNum(s.suggestedQty)} ${item.satuan||''}${s.reorderPoint?`<div style="font-size:9px;color:var(--text-3);font-weight:400">RP: ${_fmtNum(s.reorderPoint)}</div>`:''}</td>
-                  <td style="font-size:11px;color:var(--text-2)">${s.vendor||'<span style="color:var(--text-3);font-style:italic">—</span>'}${s.lastTgl?`<div style="font-size:9px;color:var(--text-3)">last: ${s.lastTgl}</div>`:''}</td>
+                  <td class="num" style="font-family:var(--font-mono);color:var(--text-2)">${s.avgDaily ? _fmtNum(s.avgDaily) + ' '+Utils.esc(item.satuan||'') : '—'}<div style="font-size:9px;color:var(--text-3)">avg 30 hari</div></td>
+                  <td class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--primary-h)">${_fmtNum(s.suggestedQty)} ${Utils.esc(item.satuan||'')}${s.reorderPoint?`<div style="font-size:9px;color:var(--text-3);font-weight:400">RP: ${_fmtNum(s.reorderPoint)}</div>`:''}</td>
+                  <td style="font-size:11px;color:var(--text-2)">${s.vendor?Utils.esc(s.vendor):'<span style="color:var(--text-3);font-style:italic">—</span>'}${s.lastTgl?`<div style="font-size:9px;color:var(--text-3)">last: ${s.lastTgl}</div>`:''}</td>
                   <td class="num" style="font-family:var(--font-mono);font-size:11px">${_fmtRp(s.lastPrice)}${estimasi?`<div style="font-size:9px;color:var(--text-3)">est: ${_fmtRp(estimasi)}</div>`:''}</td>
                   ${Auth.can('inventory','edit') ? `
                     <td>
@@ -2771,11 +2771,11 @@ const InventoryModule = (() => {
                   const sc  = sel===0?'var(--text-2)':sel>0?'#10b981':'#ef4444';
                   return `<tr>
                     <td style="white-space:nowrap">${(l.tgl||'').split('-').reverse().join('-')}</td>
-                    <td class="font-semibold">${l.itemNama||''}</td>
+                    <td class="font-semibold">${Utils.esc(l.itemNama||'')}</td>
                     <td class="num" style="font-family:var(--font-mono)">${_r2(l.jumlah||0)}</td>
                     <td class="num text-muted" style="font-family:var(--font-mono)">${l.stokSistem==null?'-':_r2(l.stokSistem)}</td>
                     <td class="num font-semibold" style="color:${sc};font-family:var(--font-mono)">${sel>=0?'+':''}${_r2(sel)}</td>
-                    <td class="text-muted text-small">${l.catatan||''}</td>
+                    <td class="text-muted text-small">${Utils.esc(l.catatan||'')}</td>
                     ${Auth.can('inventory','edit') ? `<td><button class="iv-del" title="Hapus"
                       onclick="InventoryModule.deleteOpnameRow('${l.id}')">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
@@ -3163,13 +3163,13 @@ const InventoryModule = (() => {
       return `<tr>
         <td style="text-align:right">${i+1}</td>
         <td>${tgl2}</td>
-        <td>${l.itemNama||'-'}</td>
-        <td>${item?.kategori||'-'}</td>
-        <td style="text-align:right;font-family:monospace">${_r2(l.stokSistem||0)} ${sat}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600">${_r2(l.jumlah||0)} ${sat}</td>
-        <td style="text-align:right;font-family:monospace;color:${sc};font-weight:700">${sel>=0?'+':''}${_r2(sel)} ${sat}</td>
+        <td>${Utils.esc(l.itemNama||'-')}</td>
+        <td>${Utils.esc(item?.kategori||'-')}</td>
+        <td style="text-align:right;font-family:monospace">${_r2(l.stokSistem||0)} ${Utils.esc(sat)}</td>
+        <td style="text-align:right;font-family:monospace;font-weight:600">${_r2(l.jumlah||0)} ${Utils.esc(sat)}</td>
+        <td style="text-align:right;font-family:monospace;color:${sc};font-weight:700">${sel>=0?'+':''}${_r2(sel)} ${Utils.esc(sat)}</td>
         <td style="text-align:right;font-family:monospace;color:${sc}">${sel===0?'—':(sel>=0?'+':'-')+'Rp '+Math.abs(selVal).toLocaleString('id-ID')}</td>
-        <td>${l.catatan||'-'}</td>
+        <td>${Utils.esc(l.catatan||'-')}</td>
       </tr>`;
     }).join('');
 
@@ -3228,10 +3228,14 @@ const InventoryModule = (() => {
   function exportOpnameCSV() {
     const rows = [..._opnameLogs].sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||''));
     const hdr = ['Tanggal','Nama Barang','Jumlah Fisik','Stok Sistem','Selisih','Catatan'];
+    // Cegah CSV/formula injection — Excel/Sheets menjalankan cell yang diawali
+    // =/+/-/@ sebagai formula. Prefix dgn apostrof, HANYA utk kolom teks bebas
+    // (nama barang/catatan) — jangan sentuh kolom angka (selisih bisa negatif).
+    const q = v => `"${String(v==null?'':v).replace(/"/g,'""')}"`;
+    const qText = v => { let s=String(v==null?'':v); if(/^[=+\-@]/.test(s)) s="'"+s; return q(s); };
     const data = rows.map(l => {
       const s = (l.jumlah||0)-(l.stokSistem||0);
-      return [l.tgl, l.itemNama, l.jumlah||0, l.stokSistem??'', (s>=0?'+':'')+s, l.catatan||'']
-        .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');
+      return [q(l.tgl), qText(l.itemNama), q(l.jumlah||0), q(l.stokSistem??''), q((s>=0?'+':'')+s), qText(l.catatan||'')].join(',');
     });
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(new Blob([[hdr.join(','),...data].join('\n')], {type:'text/csv;charset=utf-8;'})),
@@ -3620,7 +3624,8 @@ const InventoryModule = (() => {
   }
 
   async function _deleteRequest(id) {
-    if (!confirm('Hapus request ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Request?', message: 'Hapus request ini?', confirmText: 'Hapus', confirmClass: 'btn-danger', danger: true });
+    if (!ok) return;
     try {
       await DB.deleteInventoryLog(id);
       _logs = _logs.filter(l => l.id !== id);
@@ -3997,7 +4002,7 @@ const InventoryModule = (() => {
                 <tbody>
                   ${top10.length ? top10.map((it,i)=>`<tr>
                     <td class="text-muted">${i+1}</td>
-                    <td style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(it.nama)}">${it.nama}</td>
+                    <td style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(it.nama)}">${Utils.esc(it.nama)}</td>
                     <td class="num" style="font-family:var(--font-mono);font-size:11px">${_r2(it.qty)}</td>
                     <td class="num" style="font-family:var(--font-mono);color:var(--danger);font-size:11px">${Utils.formatRupiah(it.hpp)}</td>
                   </tr>`).join('')
@@ -4028,11 +4033,11 @@ const InventoryModule = (() => {
                     const tgl2=(l.tgl||'').slice(8,10)+'-'+(l.tgl||'').slice(5,7)+'-'+(l.tgl||'').slice(0,4);
                     return `<tr>
                       <td style="white-space:nowrap;color:var(--text-2);font-size:11px">${tgl2||'-'}</td>
-                      <td style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(l.itemNama||'-')}">${l.itemNama||'-'}</td>
+                      <td style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(l.itemNama||'-')}">${Utils.esc(l.itemNama||'-')}</td>
                       <td class="num" style="font-family:var(--font-mono);color:var(--warning);font-size:11px">${_r2(l.jumlah||0)}</td>
                       <td class="num" style="font-family:var(--font-mono);font-size:11px">${Utils.formatRupiah((l.jumlah||0)*(l.harga||0))}</td>
-                      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(l.kodeAktivitas||'-')}"><span class="badge badge-warning" style="font-size:9px">${l.kodeAktivitas||'-'}</span></td>
-                      <td style="color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${Utils.esc(l.penanggungJawab||'-')}">${l.penanggungJawab||'-'}</td>
+                      <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${Utils.esc(l.kodeAktivitas||'-')}"><span class="badge badge-warning" style="font-size:9px">${Utils.esc(l.kodeAktivitas||'-')}</span></td>
+                      <td style="color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${Utils.esc(l.penanggungJawab||'-')}">${Utils.esc(l.penanggungJawab||'-')}</td>
                     </tr>`;
                   }).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3)">Tidak ada data rusak/retur</td></tr>'}
                 </tbody>
@@ -4098,13 +4103,13 @@ const InventoryModule = (() => {
                   const isAdmin = userRole === 'superadmin' || userRole === 'admin';
                   return `<tr style="${hasPending?'background:rgba(245,158,11,.06)':''}">
                     <td style="white-space:nowrap;color:var(--text-2)">${tgl2}</td>
-                    <td class="font-semibold">${l.itemNama||'-'}${hasPending?' <span style="font-size:9px;background:#f59e0b;color:#fff;padding:1px 6px;border-radius:3px;font-weight:700;margin-left:4px">⏳ PENDING</span>':''}</td>
-                    <td><span class="badge badge-neutral" style="font-size:10px">${item?.kategori||'-'}</span></td>
+                    <td class="font-semibold">${Utils.esc(l.itemNama||'-')}${hasPending?' <span style="font-size:9px;background:#f59e0b;color:#fff;padding:1px 6px;border-radius:3px;font-weight:700;margin-left:4px">⏳ PENDING</span>':''}</td>
+                    <td><span class="badge badge-neutral" style="font-size:10px">${Utils.esc(item?.kategori||'-')}</span></td>
                     <td class="num" style="color:#6366f1;font-family:var(--font-mono)">${_r2(l.stokSistem||0)} ${sat}</td>
                     <td class="num" style="color:#f59e0b;font-family:var(--font-mono);font-weight:600">${_r2(l.jumlah||0)} ${sat}</td>
                     <td class="num font-semibold" style="color:${sc};font-family:var(--font-mono)">${sel>=0?'+':''}${_r2(sel)} ${sat}</td>
                     <td class="num" style="color:${sc};font-family:var(--font-mono)">${sel===0?'—':(sel>=0?'+':'')+Utils.formatRupiah(Math.abs(selVal))}</td>
-                    <td class="text-muted text-small">${l.catatan||'-'}</td>
+                    <td class="text-muted text-small">${Utils.esc(l.catatan||'-')}</td>
                     ${Auth.can('inventory','edit') ? `<td>
                       <div style="display:flex;gap:4px">
                         ${hasPending && isAdmin ? `
@@ -4164,7 +4169,7 @@ const InventoryModule = (() => {
               if (q > threshold && q > mean * 1.5) {
                 findings.push({
                   severity: 'high', icon: '📈',
-                  title: `Lonjakan pemakaian: ${info.name}`,
+                  title: `Lonjakan pemakaian: ${Utils.esc(info.name)}`,
                   desc: `Pada ${d.split('-').reverse().join('-')} keluar <strong>${_r2(q)} ${info.satuan}</strong> — biasanya rata-rata ${_r2(mean)} ${info.satuan}/hari (${((q/mean-1)*100).toFixed(0)}% di atas normal). Cek kemungkinan typo input atau pemakaian tidak biasa.`,
                   amount: q,
                 });
@@ -4178,7 +4183,7 @@ const InventoryModule = (() => {
             if (stok < 0) {
               findings.push({
                 severity: 'high', icon: '⚠',
-                title: `Stok minus: ${it.nama}`,
+                title: `Stok minus: ${Utils.esc(it.nama)}`,
                 desc: `Stok saat ini <strong>${_r2(stok)} ${it.satuan||''}</strong> — kemungkinan ada KELUAR tanpa MASUK terdokumentasi atau opname belum di-input. Lakukan stok opname untuk koreksi.`,
                 amount: Math.abs(stok),
               });
@@ -4200,7 +4205,7 @@ const InventoryModule = (() => {
               const tied = stok * harga;
               findings.push({
                 severity: 'medium', icon: '🐢',
-                title: `Mati stok: ${it.nama}`,
+                title: `Mati stok: ${Utils.esc(it.nama)}`,
                 desc: `Stok ${_r2(stok)} ${it.satuan||''} (Rp ${tied.toLocaleString('id-ID')}) — tidak ada aktivitas MASUK/KELUAR selama <strong>${days} hari</strong>. Pertimbangkan dijual cepat atau dihapus.`,
                 amount: tied,
               });
@@ -4328,7 +4333,7 @@ const InventoryModule = (() => {
           <div style="font-weight:600;margin-bottom:8px">Top 5 Produk HPP (${curr.label})</div>
           ${topItems.slice(0,5).map((it,i)=>`
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px">
-              <span>${i+1}. ${it.nama}</span>
+              <span>${i+1}. ${Utils.esc(it.nama)}</span>
               <span style="font-family:var(--font-mono);color:var(--danger)">${Utils.formatRupiah(it.months[curr.m]||0)}</span>
             </div>`).join('')}
         </div>`:''}
@@ -4382,14 +4387,14 @@ const InventoryModule = (() => {
               </tr></thead>
               <tbody>
                 ${topItems.length ? topItems.map((it,i)=>{
-                  const nmSafe = String(it.nama||'').replace(/'/g,"\\'");
+                  const nmSafe = String(it.nama||'').replace(/'/g,"\\'").replace(/"/g,'&quot;');
                   return `<tr style="cursor:pointer;transition:background .15s"
                     onclick="InventoryModule._openHPPItemDetail('${nmSafe}', ${JSON.stringify(last3).replace(/"/g,'&quot;')})"
                     onmouseover="this.style.background='var(--surface2)'"
                     onmouseout="this.style.background=''"
                     title="Klik untuk detail transaksi keluar item ini">
                   <td class="text-muted">${i+1}</td>
-                  <td style="font-weight:500">${it.nama}</td>
+                  <td style="font-weight:500">${Utils.esc(it.nama)}</td>
                   ${last3.map(m=>`<td class="num" style="font-family:var(--font-mono);color:var(--text-2)">${it.months[m]?Utils.formatRupiah(it.months[m]):'-'}</td>`).join('')}
                   <td class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--danger)">${Utils.formatRupiah(it.total)}</td>
                 </tr>`;}).join('')
