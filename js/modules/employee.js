@@ -2869,6 +2869,12 @@ const EmployeeModule = (() => {
         Notify.success('Gaji ' + p.empNama + ' ditandai lunas ✓');
       }
       renderPayroll();
+      // Logbook tab sebelumnya tidak ikut di-refresh di sini — baris kasbon
+      // baru cuma kepush ke _logs in-memory, jadi baru kelihatan setelah
+      // user pindah tab (atau hard refresh). Panggil langsung di sini supaya
+      // konten-nya selalu fresh terlepas dari tab mana yang sedang aktif.
+      if (document.getElementById('emp-tab-logbook')) renderLogbook();
+      if (_selectedEmpId === p.empId && document.getElementById('emp-tab-card')) renderCard(_selectedEmpId);
     } catch(e) { Notify.error('Gagal', e.message); }
   }
 
@@ -2897,6 +2903,8 @@ const EmployeeModule = (() => {
       } catch(e) { failed++; console.warn('[Payroll] batch lunas failed:', p.empNama, e); }
     }
     renderPayroll();
+    if (document.getElementById('emp-tab-logbook')) renderLogbook();
+    if (_selectedEmpId && targets.some(p => p.empId === _selectedEmpId) && document.getElementById('emp-tab-card')) renderCard(_selectedEmpId);
     if (failed) {
       Notify.warning(success + ' dari ' + targets.length + ' berhasil ditandai Lunas', failed + ' gagal — periksa koneksi lalu coba lagi.');
     } else if (logFailed) {
