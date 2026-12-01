@@ -1982,6 +1982,33 @@ Terima kasih.
 
     if (!list.length) { Notify.warning('Tidak ada order untuk di-invoice'); return; }
 
+    // Hitung totals
+    const tots = {};
+    _ORDER_COLS.forEach(c => { tots[c.key] = list.reduce((s,o)=>s+(Number(o[c.key])||0),0); });
+
+    // Hitung subtotal + pajak dari becca_customers (via _taxBreakdown — satu-satunya
+    // sumber kebenaran, dipakai juga oleh print/email/WA/reviseInv)
+    const custs = _getCustomers();
+    const c = custs.find(x => x.nama === cust) || {};
+    const subtotal = _ORDER_COLS.reduce((s,col) => s + (tots[col.key]||0) * _custHarga(cust, col.key), 0);
+    const grand = _taxBreakdown({ customer: cust, customerId: c.customerId, total: subtotal }).grand;
+
+    // Safety net: kalau total qty order > 0 tapi subtotal jadi Rp0, itu
+    // pertanda harga customer tidak ketemu — bisa karena harga belum diisi,
+    // atau (lebih sering) nama customer berubah setelah order ini dibuat
+    // sehingga lookup harga per-nama tidak match lagi. Daripada diam-diam
+    // membuat invoice Rp0 yang bisa terkirim ke client, minta konfirmasi dulu.
+    const totalQty = _ORDER_COLS.reduce((s,col) => s + (tots[col.key]||0), 0);
+    if (subtotal === 0 && totalQty > 0) {
+      const ok = await Modal.confirm({
+        title: '⚠ Subtotal Rp0',
+        message: `Order punya qty (${totalQty}) tapi harga customer <strong>${cust}</strong> menghasilkan subtotal <strong>Rp0</strong>.<br><br>Kemungkinan harga belum diisi di data Customer, atau nama customer baru-baru ini diganti. Lanjutkan tetap membuat invoice Rp0?`,
+        confirmText: 'Tetap Lanjutkan',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+
     // Tandai orders sebagai invoiced
     const invDate = new Date().toISOString().slice(0,10);
     const ids = list.map(o=>o.id);
@@ -1995,21 +2022,10 @@ Terima kasih.
       allOrders.filter(o=>ids.includes(o.id)).map(o=>DB.saveOrder({...o}).catch(e=>console.warn('[Inv] sync order:', e)))
     );
 
-    // Hitung totals
-    const tots = {};
-    _ORDER_COLS.forEach(c => { tots[c.key] = list.reduce((s,o)=>s+(Number(o[c.key])||0),0); });
-
     // Simpan ke becca_order_invoices
     const invRecs = JSON.parse(localStorage.getItem('becca_order_invoices')||'[]');
     invRecs.push({nomor, customer:cust, dari, sampai, invoiceDate:invDate, orderCount:list.length, orderIds:ids, totals:tots});
     localStorage.setItem('becca_order_invoices', JSON.stringify(invRecs));
-
-    // Hitung subtotal + pajak dari becca_customers (via _taxBreakdown — satu-satunya
-    // sumber kebenaran, dipakai juga oleh print/email/WA/reviseInv)
-    const custs = _getCustomers();
-    const c = custs.find(x => x.nama === cust) || {};
-    const subtotal = _ORDER_COLS.reduce((s,col) => s + (tots[col.key]||0) * _custHarga(cust, col.key), 0);
-    const grand = _taxBreakdown({ customer: cust, customerId: c.customerId, total: subtotal }).grand;
 
     // Buat object invoice
     const invObj = {

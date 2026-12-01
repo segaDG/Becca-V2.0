@@ -923,6 +923,8 @@ const CustomerModule = (() => {
       pph23: document.getElementById('cf-pph23')?.value === 'true',
     };
 
+    const oldNama = id ? (_data.find(c=>c.id===id || String(c.id)===String(id))?.nama || null) : null;
+
     if (id) {
       const i = _data.findIndex(c=>c.id===id || String(c.id)===String(id));
       if (i>=0) {
@@ -936,6 +938,28 @@ const CustomerModule = (() => {
     // Save ke Supabase + localStorage
     DB.saveCustomer(obj).catch(e => console.warn('saveCustomer:', e));
     localStorage.setItem('becca_customers', JSON.stringify(_data));
+
+    // Kalau nama perusahaan diganti, order yang BELUM di-invoice dan masih
+    // pakai nama lama harus ikut diupdate — kalau tidak, invoice.js melakukan
+    // exact-name match untuk lookup harga (_custHarga) dan nomor invoice
+    // (_genInvNo); nama lama yang sudah tidak ada di _data lagi membuat
+    // lookup itu gagal diam-diam, menghasilkan invoice dengan harga Rp0 di
+    // semua kategori tanpa peringatan apa pun. Order yang SUDAH di-invoice
+    // tidak disentuh — itu catatan historis yang totalnya sudah final.
+    if (oldNama && oldNama !== nama) {
+      try {
+        const orders = JSON.parse(localStorage.getItem('becca_orders') || '[]');
+        const affected = orders.filter(o => o.namaPerusahaan === oldNama && !o.invoiced);
+        if (affected.length) {
+          affected.forEach(o => { o.namaPerusahaan = nama; });
+          localStorage.setItem('becca_orders', JSON.stringify(orders));
+          affected.forEach(o => DB.saveOrder({...o}).catch(()=>{}));
+          if (window.OrderModule?.refreshFromStorage) window.OrderModule.refreshFromStorage();
+          Notify.info(`${affected.length} order yang belum di-invoice ikut diperbarui ke nama baru`);
+        }
+      } catch(e) { console.warn('[Customer] cascade rename to orders error:', e); }
+    }
+
     Modal.close(window._beccaCustModalId);
     Notify.success(id?'Customer diperbarui':'Customer berhasil ditambahkan');
     if (!id) Utils.formDraft?.clear('customer-add'); // hapus draft setelah sukses
