@@ -2828,15 +2828,22 @@ const EmployeeModule = (() => {
         payrollId:   p.id, // link balik ke payroll ini — dipakai _deletePayrollBatch
                             // untuk ikut membatalkan catatan ini kalau payroll-nya dihapus
       };
+      // PENTING: DB.saveEmployeeLog (lewat js/db.js _save()) TIDAK PERNAH
+      // reject promise-nya kalau Supabase menolak write — _save() menelan
+      // error itu sendiri, nampilin toast "Gagal simpan ke server: ..."
+      // miliknya sendiri, lalu tetap return objek aslinya dengan flag
+      // _syncPending=true seolah berhasil. .catch() di bawah ini jadi TIDAK
+      // PERNAH kepanggil untuk kasus ini — makanya kode lama selalu mengira
+      // sukses walau baris itu sebenarnya tidak pernah masuk ke database.
       let logErr = null;
       const savedLog = await DB.saveEmployeeLog(logEntry).catch(e => { logErr = e; return null; });
-      if (savedLog) {
+      if (savedLog && !savedLog._syncPending) {
         _logs.push(savedLog);
         _lbLocked.add(savedLog.id);
         _lbSaveLocks();
         _recalcHutang(p.empNama);
       } else {
-        console.error('[Payroll] gagal catat kasbon:', p.empNama, logErr);
+        console.error('[Payroll] gagal catat kasbon:', p.empNama, logErr || '(lihat toast "Gagal simpan ke server" di atas untuk detail dari Supabase)');
         logOk = false;
       }
     }
