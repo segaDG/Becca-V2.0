@@ -291,15 +291,15 @@ const NewsModule = (() => {
                   ${hasPoll ? `<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(16,185,129,.1);color:#10b981;font-weight:600">📊 ${totalVotes} suara</span>` : ''}
                   <span style="font-size:11px;color:var(--text-3);margin-left:auto">${_fmtTime(item.createdAt)}</span>
                 </div>
-                <div style="font-weight:700;font-size:14px;color:var(--text);margin-bottom:4px">${item.judul}</div>
+                <div style="font-weight:700;font-size:14px;color:var(--text);margin-bottom:4px">${Utils.esc(item.judul)}</div>
                 <div style="font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;
-                  text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${item.isi}</div>
+                  text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${Utils.esc(item.isi)}</div>
                 ${cardThumb ? `
                   <div style="margin-top:10px;border-radius:8px;overflow:hidden;height:140px">
                     <img src="${cardThumb}" style="width:100%;height:100%;object-fit:cover" loading="lazy">
                   </div>` : ''}
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
-                  <span style="font-size:11px;color:var(--text-3)">— ${item.author || 'Admin'}</span>
+                  <span style="font-size:11px;color:var(--text-3)">— ${Utils.esc(item.author || 'Admin')}</span>
                   <span onclick="event.stopPropagation();NewsModule.openViewers('${item.id}')"
                     style="font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:4px;
                            cursor:pointer;padding:2px 6px;border-radius:6px;transition:background .15s"
@@ -332,7 +332,7 @@ const NewsModule = (() => {
     return `
       <div id="news-poll-${item.id}" style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
         <div style="font-size:13px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          📊 ${poll.question}
+          📊 ${Utils.esc(poll.question)}
           <span style="font-size:11px;color:var(--text-3);font-weight:400">${totalVotes} suara</span>
         </div>
         ${poll.options.map(opt => {
@@ -354,7 +354,7 @@ const NewsModule = (() => {
                        transition:border-color .15s">
                 ${hasVoted ? `<div style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;
                   background:${voted ? 'rgba(99,102,241,.12)' : 'rgba(0,0,0,.04)'};pointer-events:none"></div>` : ''}
-                <div style="position:relative;flex:1;font-size:13px;color:var(--text)">${opt.text}</div>
+                <div style="position:relative;flex:1;font-size:13px;color:var(--text)">${Utils.esc(opt.text)}</div>
                 ${hasVoted ? `<span style="position:relative;font-size:12px;font-weight:700;min-width:34px;text-align:right;
                   color:${voted ? 'var(--primary)' : 'var(--text-3)'}">${pct}%</span>` : ''}
                 ${voterLabel}
@@ -432,15 +432,15 @@ const NewsModule = (() => {
 
     Modal.open({
       id: mid,
-      title: `${_ICON[item.tipe] || '📢'} ${item.judul}`,
+      title: `${_ICON[item.tipe] || '📢'} ${Utils.esc(item.judul)}`,
       size: 'modal-lg',
       body: `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
           <span style="font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;
             background:${col}20;color:${col};text-transform:uppercase">${_LABEL[item.tipe] || 'Info'}</span>
-          <span style="font-size:11px;color:var(--text-3)">${_fmtTime(item.createdAt)} · oleh ${item.author || 'Admin'}</span>
+          <span style="font-size:11px;color:var(--text-3)">${_fmtTime(item.createdAt)} · oleh ${Utils.esc(item.author || 'Admin')}</span>
         </div>
-        <div style="font-size:13px;color:var(--text);line-height:1.8;white-space:pre-wrap${mediaHtml || item.poll ? ';margin-bottom:14px' : ''}">${item.isi}</div>
+        <div style="font-size:13px;color:var(--text);line-height:1.8;white-space:pre-wrap${mediaHtml || item.poll ? ';margin-bottom:14px' : ''}">${Utils.esc(item.isi)}</div>
         ${mediaHtml}
         ${_renderPollHtml(item)}
       `,
@@ -487,11 +487,19 @@ const NewsModule = (() => {
                            padding:4px 8px;font-size:11px;cursor:pointer">
                     ${hasSaved ? '✓ Tersimpan' : '⬇ Simpan'}
                   </button>
-                  ${hasSaved ? `<button onclick="NewsModule._openVideoPlayer('${loadKey}','${m.name||'Video'}')"
+                  ${hasSaved ? `<button id="vid-play-${m.idbKey}"
                     style="background:rgba(99,102,241,.85);color:#fff;border:none;border-radius:6px;
                            padding:4px 8px;font-size:11px;cursor:pointer">▶ Putar Full</button>` : ''}
                 </div>
               </div>`;
+            // Nama file bisa berisi karakter apa saja (termasuk kutip) — pasang
+            // handler lewat property assignment, BUKAN interpolasi ke string
+            // onclick="...('${m.name}')", supaya tidak bisa lolos keluar dari
+            // context JS string di dalam atribut HTML.
+            if (hasSaved) {
+              const playBtn = document.getElementById('vid-play-' + m.idbKey);
+              if (playBtn) playBtn.onclick = () => _openVideoPlayer(loadKey, m.name || 'Video');
+            }
           } else {
             ph.innerHTML = `
               <div style="padding:20px;text-align:center;font-size:12px;color:var(--text-3)">
@@ -563,7 +571,7 @@ const NewsModule = (() => {
     const mid = Utils.uid();
     Modal.open({
       id: mid,
-      title: m.name || 'Foto',
+      title: Utils.esc(m.name || 'Foto'),
       size: 'modal-xl',
       body: `<div id="imgv-${mid}" style="background:#000;border-radius:8px;min-height:200px;
               display:flex;align-items:center;justify-content:center;overflow:hidden"></div>`,
@@ -699,7 +707,7 @@ const NewsModule = (() => {
     const mid = Utils.uid();
     Modal.open({
       id: mid,
-      title: '▶ ' + (name || 'Video'),
+      title: '▶ ' + Utils.esc(name || 'Video'),
       size: 'modal-xl',
       body: `<div id="vp-${mid}" style="background:#000;border-radius:8px;min-height:180px;
               display:flex;align-items:center;justify-content:center">
@@ -780,7 +788,7 @@ const NewsModule = (() => {
     const views = item.views || [];
     const mid   = Utils.uid();
     Modal.open({
-      id: mid, title: `👁 Sudah Dilihat — ${item.judul}`, size: 'modal-md',
+      id: mid, title: `👁 Sudah Dilihat — ${Utils.esc(item.judul)}`, size: 'modal-md',
       body: views.length === 0 ? `
         <div style="text-align:center;padding:40px 20px;color:var(--text-3)">
           <div style="font-size:36px;margin-bottom:10px">👁</div>
@@ -795,10 +803,10 @@ const NewsModule = (() => {
               <div style="width:28px;height:28px;border-radius:50%;background:var(--primary);
                           display:flex;align-items:center;justify-content:center;
                           font-size:11px;font-weight:700;color:#fff;flex-shrink:0">
-                ${(v.nama||'?')[0].toUpperCase()}
+                ${Utils.esc((v.nama||'?')[0].toUpperCase())}
               </div>
               <div style="flex:1">
-                <div style="font-size:13px;font-weight:600;color:var(--text)">${v.nama||'User'}</div>
+                <div style="font-size:13px;font-weight:600;color:var(--text)">${Utils.esc(v.nama||'User')}</div>
                 <div style="font-size:11px;color:var(--text-3)">${_fmtTime(v.viewedAt)}</div>
               </div>
               <div style="font-size:10px;color:var(--text-3)">
@@ -822,7 +830,7 @@ const NewsModule = (() => {
     const mid = Utils.uid();
     const voters = opt.votes;
     Modal.open({
-      id: mid, title: `📊 Pemilih — ${opt.text}`, size: 'modal-sm',
+      id: mid, title: `📊 Pemilih — ${Utils.esc(opt.text)}`, size: 'modal-sm',
       body: voters.length === 0 ? `
         <div style="text-align:center;padding:40px 20px;color:var(--text-3)">
           <div style="font-size:32px;margin-bottom:8px">🗳</div>
@@ -838,8 +846,8 @@ const NewsModule = (() => {
                         background:var(--surface2);border-radius:8px">
               <div style="width:28px;height:28px;border-radius:50%;background:var(--primary);
                           display:flex;align-items:center;justify-content:center;
-                          font-size:11px;font-weight:700;color:#fff;flex-shrink:0">${init}</div>
-              <div style="font-size:13px;font-weight:600;color:var(--text)">${name}</div>
+                          font-size:11px;font-weight:700;color:#fff;flex-shrink:0">${Utils.esc(init)}</div>
+              <div style="font-size:13px;font-weight:600;color:var(--text)">${Utils.esc(name)}</div>
             </div>`;
           }).join('')}
         </div>
