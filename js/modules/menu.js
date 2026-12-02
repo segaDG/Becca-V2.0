@@ -470,12 +470,13 @@ const MenuModule = (() => {
                     const dayData = (planData[shift]||{})[di] || {};
                     const val = (dayData.menu||{})[komp] || '';
                     const dlId = 'menu-dl-' + komp.toLowerCase().replace(/\s+\d+$/,'').replace(/\s+/g,'-');
+                    const kompJs = komp.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;');
                     return `<td style="padding:2px 4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)">
-                      <div style="font-size:8px;color:var(--text-3);margin-bottom:1px">${komp}</div>
+                      <div style="font-size:8px;color:var(--text-3);margin-bottom:1px">${_esc(komp)}</div>
                       <input type="text" value="${_esc(val)}" placeholder="-"
                         style="width:100%;border:none;background:transparent;padding:2px 4px;font-size:11px;color:var(--text);outline:none;font-family:var(--font)"
                         onfocus="this.style.background='var(--surface2)'" onblur="this.style.background='transparent'"
-                        onchange="MenuModule._genSetCell('${custId}','${shift}',${di},'${komp}',this.value)"
+                        onchange="MenuModule._genSetCell('${custId}','${shift}',${di},'${kompJs}',this.value)"
                         list="${dlId}">
                     </td>`;
                   }).join('')}
@@ -764,7 +765,7 @@ const MenuModule = (() => {
     }).join('');
 
     const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">
-      <title>Menu ${custName} — ${period}</title>
+      <title>Menu ${_esc(custName)} — ${period}</title>
       <style>
         @page { size: A3 landscape; margin: 12mm; }
         * { box-sizing: border-box; }
@@ -1509,7 +1510,8 @@ ESTIMASI HPP: Rp ... per porsi (harus di bawah Rp 6.000)`;
   }
 
   async function deleteMenu(menuId, modalId) {
-    if (!confirm('Hapus menu ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Menu', message: 'Hapus menu ini?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     try { await DB.deleteMenuItem(menuId); _library=_library.filter(m=>m.id!==menuId); Notify.success('Menu dihapus'); } catch { Notify.error('Gagal'); }
     if (modalId) Modal.close(modalId);
     _renderLibrary();
@@ -1619,10 +1621,11 @@ ESTIMASI HPP: Rp ... per porsi (harus di bawah Rp 6.000)`;
     _renderGroups();
   }
 
-  function _deleteGroup(gid) {
+  async function _deleteGroup(gid) {
     const g = _groups.find(x => x.id === gid);
     if (!g) return;
-    if (!confirm('Hapus grup "'+g.nama+'"?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Grup', message: 'Hapus grup "'+_esc(g.nama)+'"?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     _groups = _groups.filter(x => x.id !== gid);
     _saveGroups();
     _renderGroups();

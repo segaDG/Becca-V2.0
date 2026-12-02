@@ -641,7 +641,7 @@ const TaskModule = (() => {
         ${isUrgent ? '<span style="font-size:10px;background:#ef4444;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;flex-shrink:0">🚨 URGENT</span>' : ''}
         <span style="font-weight:600;font-size:13px;flex:1;min-width:0;word-break:break-word;
           ${isDone||isArsip?'text-decoration:line-through;color:var(--text-3)':''}"
-        >${t.judul||'Tanpa judul'}</span>
+        >${Utils.esc(t.judul||'Tanpa judul')}</span>
         <span class="badge ${t.priority==='high'?'badge-danger':t.priority==='low'?'badge-success':'badge-warning'}"
           style="font-size:9px;flex-shrink:0">${t.priority||'medium'}</span>
       </div>
@@ -655,7 +655,7 @@ const TaskModule = (() => {
 
       <!-- Deskripsi -->
       ${t.deskripsi ? `<p style="font-size:11px;color:var(--text-2);margin:0 0 6px;
-        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${t.deskripsi}</p>` : ''}
+        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${Utils.esc(t.deskripsi)}</p>` : ''}
 
       <!-- Foto lampiran -->
       ${(()=>{
@@ -676,9 +676,9 @@ const TaskModule = (() => {
 
       <!-- Meta -->
       <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-3);flex-wrap:wrap;margin-bottom:8px">
-        ${assignDisp ? `<span style="background:var(--surface2);padding:1px 6px;border-radius:10px">👤 ${assignDisp}</span>` : ''}
+        ${assignDisp ? `<span style="background:var(--surface2);padding:1px 6px;border-radius:10px">👤 ${Utils.esc(assignDisp)}</span>` : ''}
         ${t.deadline  ? `<span style="${isLate?'color:var(--danger);font-weight:700':''}">📅 ${_fmtDate(t.deadline)}</span>` : ''}
-        ${t.createdBy ? `<span>by ${t.createdBy}</span>` : ''}
+        ${t.createdBy ? `<span>by ${Utils.esc(t.createdBy)}</span>` : ''}
         ${countdown}
       </div>
 
@@ -839,7 +839,8 @@ const TaskModule = (() => {
   async function deleteTask(id) {
     const t = _tasks.find(x=>x.id===id);
     if (!t||!_canEdit(t)) { Notify.warning('Hanya pembuat task & superadmin yang bisa menghapus'); return; }
-    if (!confirm('Hapus task ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Task', message: 'Hapus task ini?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     // Snapshot untuk undo (deep clone supaya referensi tidak shared)
     const snapshot = JSON.parse(JSON.stringify(t));
     Utils.softDeleteWithUndo({
@@ -870,11 +871,11 @@ const TaskModule = (() => {
           <div style="display:flex;flex-direction:column;gap:12px">
             <div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:2px">Judul</div>
-              <div style="font-weight:700;font-size:15px">${d.judul||'-'}</div>
+              <div style="font-weight:700;font-size:15px">${Utils.esc(d.judul||'-')}</div>
             </div>
             ${d.deskripsi ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:2px">Deskripsi</div>
-              <div style="font-size:13px">${d.deskripsi}</div>
+              <div style="font-size:13px">${Utils.esc(d.deskripsi)}</div>
             </div>` : ''}
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div>
@@ -888,7 +889,7 @@ const TaskModule = (() => {
             </div>
             ${assignDisp ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Assignee</div>
-              <div style="font-size:13px">👤 ${assignDisp}</div>
+              <div style="font-size:13px">👤 ${Utils.esc(assignDisp)}</div>
             </div>` : ''}
             ${d.deadline ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Deadline</div>
@@ -896,7 +897,7 @@ const TaskModule = (() => {
             </div>` : ''}
             ${d.createdBy ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Dibuat oleh</div>
-              <div style="font-size:13px">${d.createdBy}</div>
+              <div style="font-size:13px">${Utils.esc(d.createdBy)}</div>
             </div>` : ''}
               ${(()=>{
               const imgs = (d.media||[]).filter(m=>m.type==='image');
@@ -950,11 +951,11 @@ const TaskModule = (() => {
         <form id="task-form">
           <div class="form-group">
             <label class="form-label">Judul <span class="req">*</span></label>
-            <input name="judul" class="form-control" value="${d.judul||''}" required>
+            <input name="judul" class="form-control" value="${Utils.esc(d.judul||'')}" required>
           </div>
           <div class="form-group">
             <label class="form-label">Deskripsi</label>
-            <input name="deskripsi" class="form-control" value="${d.deskripsi||''}">
+            <input name="deskripsi" class="form-control" value="${Utils.esc(d.deskripsi||'')}">
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)">
             <div class="form-group">
@@ -980,8 +981,8 @@ const TaskModule = (() => {
             <div class="assignee-list" id="assignee-list">
               ${unique.map(n=>`
                 <label class="assignee-item">
-                  <input type="checkbox" value="${n}" ${curAssignees.includes(n)?'checked':''}>
-                  ${n}
+                  <input type="checkbox" value="${Utils.esc(n)}" ${curAssignees.includes(n)?'checked':''}>
+                  ${Utils.esc(n)}
                 </label>`).join('')}
             </div>
           </div>

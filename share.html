@@ -177,6 +177,12 @@
     (function () {
       const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
 
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
       function fmtDate(iso) {
         if (!iso) return '';
         const [y, m, d] = iso.split('-');
@@ -219,18 +225,18 @@
       const items = [];
       items.push({
         label: 'Status',
-        value: `<span class="s-badge ${STATUS_CLS[status] || 's-todo'}">${STATUS_LBL[status] || status}</span>`
+        value: `<span class="s-badge ${STATUS_CLS[status] || 's-todo'}">${STATUS_LBL[status] || esc(status)}</span>`
       });
       items.push({
         label: 'Priority',
-        value: `<span class="${PRIO_CLS[priority] || 'p-medium'}">${PRIO_LBL[priority] || priority}</span>`
+        value: `<span class="${PRIO_CLS[priority] || 'p-medium'}">${PRIO_LBL[priority] || esc(priority)}</span>`
       });
-      if (assignee) items.push({ label: 'Assignee', value: assignee });
-      if (deadline)  items.push({ label: 'Deadline', value: fmtDate(deadline) });
+      if (assignee) items.push({ label: 'Assignee', value: esc(assignee) });
+      if (deadline)  items.push({ label: 'Deadline', value: esc(fmtDate(deadline)) });
 
       document.getElementById('meta-grid').innerHTML = items.map(function (m) {
         return '<div class="meta-item">' +
-          '<div class="meta-label">' + m.label + '</div>' +
+          '<div class="meta-label">' + esc(m.label) + '</div>' +
           '<div class="meta-value">'  + m.value + '</div>' +
           '</div>';
       }).join('');
