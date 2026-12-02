@@ -2597,25 +2597,96 @@ const InventoryModule = (() => {
     renderAlert();
   }
 
+  // Konfirmasi "Sembunyikan dari Stok Menipis?" dgn checkbox "jangan tampilkan
+  // konfirmasi ini lagi selama 5 menit" — dipakai saat user menyembunyikan
+  // BANYAK barang berturut-turut supaya tidak perlu konfirmasi tiap klik.
+  // Modal.confirm() bawaan tidak bisa membaca state checkbox custom (modal
+  // sudah ke-close duluan sebelum promise resolve), jadi dibuat manual di sini
+  // mengikuti pola yang sama persis dgn Modal.confirm().
+  let _hideConfirmSkipUntil = 0;
+  function _confirmHideItem(itemNama) {
+    return new Promise((resolve) => {
+      const mid = Utils.uid();
+      Modal.open({
+        id: mid,
+        title: 'Sembunyikan dari Stok Menipis?',
+        size: '',
+        body: `
+          <div class="confirm-dialog">
+            <div class="confirm-icon warning">🙈</div>
+            <div class="confirm-title">Sembunyikan dari Stok Menipis?</div>
+            <p class="confirm-desc">Barang <strong>${Utils.esc(itemNama)}</strong> tidak akan muncul lagi di daftar Stok Menipis sampai ditampilkan ulang lewat tombol "Tampilkan yang di-hide".</p>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;cursor:pointer;text-align:left">
+              <input type="checkbox" id="hide-skip-${mid}" style="width:16px;height:16px;cursor:pointer;flex-shrink:0">
+              Jangan tampilkan konfirmasi ini lagi selama 5 menit
+            </label>
+          </div>
+        `,
+        footer: `
+          <button class="btn btn-ghost" id="hide-cancel-${mid}">Batal</button>
+          <button class="btn btn-primary" id="hide-ok-${mid}">Ya, Sembunyikan</button>
+        `,
+      });
+      const finish = (ok) => {
+        const skip = ok && (document.getElementById('hide-skip-'+mid)?.checked || false);
+        Modal.close(mid);
+        resolve({ ok, skip });
+      };
+      document.getElementById('hide-ok-'+mid).onclick     = () => finish(true);
+      document.getElementById('hide-cancel-'+mid).onclick = () => finish(false);
+    });
+  }
+
   // Tandai item supaya tidak lagi muncul di Stok Menipis ("tidak semua
   // barang ingin di pesan lagi") — disimpan di item itu sendiri (bukan
   // localStorage) supaya keputusannya konsisten utk SEMUA user/device, sama
-  // seperti field item.aktif.
+  // seperti field item.aktif. Arah MENYEMBUNYIKAN wajib dikonfirmasi + bisa
+  // di-undo (salah klik gampang terjadi di tabel yang padat); arah
+  // MENAMPILKAN LAGI tidak perlu (aksi ringan, tidak merugikan).
   async function _toggleRestockHide(itemId) {
     if (!Auth.can('inventory','edit')) return;
     const idx = _items.findIndex(i => i.id === itemId);
     if (idx < 0) return;
     const item = _items[idx];
+    const willHide = item.excludeFromRestock !== true;
+
+    if (willHide) {
+      const skipDialog = _hideConfirmSkipUntil > Date.now();
+      if (!skipDialog) {
+        const { ok, skip } = await _confirmHideItem(item.nama || '');
+        if (!ok) return;
+        if (skip) _hideConfirmSkipUntil = Date.now() + 5*60*1000;
+      }
+    }
+
     const prevVal = item.excludeFromRestock === true;
     item.excludeFromRestock = !prevVal;
-    renderAlert(); // optimistic
-    try {
-      const saved = await DB.saveInventoryItem({...item});
-      _items[idx] = saved;
-    } catch (e) {
-      item.excludeFromRestock = prevVal; // revert on failure
-      Notify.error('Gagal menyimpan', e.message);
-      renderAlert();
+    renderAlert(); // optimistic, instan
+
+    const saveNow = async () => {
+      try {
+        const saved = await DB.saveInventoryItem({...item});
+        const i2 = _items.findIndex(i => i.id === itemId);
+        if (i2 >= 0) _items[i2] = saved;
+      } catch (e) {
+        item.excludeFromRestock = prevVal;
+        Notify.error('Gagal menyimpan', e.message);
+        renderAlert();
+      }
+    };
+
+    if (willHide) {
+      // Tunda penulisan ke DB sampai jendela undo lewat — salah klik bisa
+      // dibatalkan tanpa sempat benar2 tersimpan sama sekali.
+      const t = setTimeout(saveNow, 5000);
+      Notify.undo('Barang disembunyikan dari Stok Menipis', () => {
+        clearTimeout(t);
+        item.excludeFromRestock = prevVal;
+        renderAlert();
+        Notify.success('Dibatalkan — barang tetap tampil di Stok Menipis');
+      });
+    } else {
+      saveNow();
     }
   }
 
