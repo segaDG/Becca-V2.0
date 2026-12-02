@@ -1591,7 +1591,7 @@ const InventoryModule = (() => {
             onchange="InventoryModule._onJenisChange('${r.id}')"
             onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"
             ${!r.itemId ? 'disabled style="opacity:.4;cursor:not-allowed" title=\"Pilih barang dulu\"' : ''}>${jenisOpts}</select></td>
-      <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.jumlah||0}" id="ivf-jumlah-${r.id}" style="text-align:right"
+      <td class="iv-num"><input class="iv-inp" type="text" inputmode="decimal" value="${r.jumlah||0}" id="ivf-jumlah-${r.id}" style="text-align:right"
         oninput="InventoryModule._onQtyChange('${r.id}',this.value)"
         onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
       <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" value="${Utils.formatRupiah(r.harga||0)}" id="ivf-harga-${r.id}" style="text-align:right"
@@ -1823,7 +1823,7 @@ const InventoryModule = (() => {
     const jenisEl = document.getElementById('ivf-jenis-'+id);
     const jenis = jenisEl?.value || 'MASUK';
     const jumlahEl = document.getElementById('ivf-jumlah-'+id);
-    const qty = parseFloat(jumlahEl?.value)||1;
+    const qty = Utils.parseNum(jumlahEl?.value)||1;
     if (item) {
       // Auto-fill harga:
       // MASUK: pakai harga item (weighted avg dari sisa stok)
@@ -1855,7 +1855,7 @@ const InventoryModule = (() => {
       itemId:    itemHid?.value         || '',
       itemNama:  itemHid?.dataset?.nama || g('item-txt')?.value?.trim() || '',
       jenis:     g('jenis')?.value   || 'MASUK',
-      jumlah:         parseFloat(g('jumlah')?.value) || 0,
+      jumlah:         Utils.parseNum(g('jumlah')?.value) || 0,
       harga:          Utils.parseNum(g('harga')?.value) || 0,
       kodeAktivitas:  g('kode')?.value    || '',
       hpp:            g('hpp')?.value==='ya' ? true : g('hpp')?.value==='tidak' ? false : null,
@@ -3976,7 +3976,7 @@ const InventoryModule = (() => {
     if (!jenisEl || jenisEl.value !== 'KELUAR') return;
     const row  = _logs.find(r=>r.id===id);
     if (!row || !row.itemId) return;
-    const qty  = parseFloat(val) || 0;
+    const qty  = Utils.parseNum(val) || 0;
     if (qty <= 0) return;
     const hargaEl = document.getElementById('ivf-harga-'+id);
     if (hargaEl) {
@@ -3992,7 +3992,7 @@ const InventoryModule = (() => {
     if (!row || !row.itemId) return;
     const hargaEl  = document.getElementById('ivf-harga-'+id);
     const jumlahEl = document.getElementById('ivf-jumlah-'+id);
-    const qty = parseFloat(jumlahEl?.value)||1;
+    const qty = Utils.parseNum(jumlahEl?.value)||1;
     if (hargaEl) {
       const itemRef = _items.find(i=>i.id===row.itemId);
       hargaEl.value = Utils.formatRupiah(jenis==='KELUAR'
