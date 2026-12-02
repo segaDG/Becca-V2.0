@@ -631,9 +631,17 @@ const InventoryModule = (() => {
     if (el && !el.contains(e.target)) {
       const id = _invEditId;
       document.removeEventListener('click', _ivOutsideClick);
-      // Jika baris baru kosong, cancel saja (bukan commit)
+      // Jika baris baru kosong, cancel saja (bukan commit). PENTING: row.itemId
+      // di _logs TIDAK PERNAH di-update oleh combo onSelect — itu cuma menulis
+      // ke hidden input DOM (#ivf-item-<id>), baru benar2 masuk ke row.itemId
+      // saat _invCommit() jalan. Kalau cek row.itemId di sini, baris yang SUDAH
+      // dipilih barangnya tapi belum di-commit akan selalu dianggap "kosong" dan
+      // DIHAPUS — bug: pilih barang apapun lalu klik di luar baris selalu kena
+      // "Baris baru dibatalkan" walau barang sudah benar dipilih. Baca dari DOM
+      // (live), bukan dari row.itemId yang basi.
       const row = _logs.find(r => r.id === id);
-      if (row && row._isNew && !row.itemId) {
+      const liveItemId = _ivReadDOM(id).itemId;
+      if (row && row._isNew && !liveItemId) {
         cancelLogEdit(id);
         return;
       }
@@ -1902,7 +1910,12 @@ const InventoryModule = (() => {
     // (skipValidation=true, misal pindah tab/halaman) — discard, jangan
     // simpan sampah ke DB. Jalur commit normal tetap divalidasi seperti biasa
     // di bawah (skipValidation=false), supaya user tidak kehilangan draft-nya.
-    if (skipValidation && row._isNew && !row.itemId) {
+    // PENTING: row.itemId belum pernah ter-update di titik ini (combo onSelect
+    // cuma menulis ke hidden input DOM, baru masuk ke row.itemId setelah
+    // Object.assign di bawah) — cek dari DOM langsung, bukan row.itemId yang
+    // masih versi lama (selalu kosong untuk baris baru, apa pun barang yang
+    // sudah dipilih user).
+    if (skipValidation && row._isNew && !_ivReadDOM(id).itemId) {
       _logs = _logs.filter(r => r.id !== id);
       DB.deleteInventoryLog(id).catch(() => {});
       const trEl = document.getElementById('iv-row-'+id);
