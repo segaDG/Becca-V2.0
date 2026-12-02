@@ -853,7 +853,7 @@ const InventoryModule = (() => {
             <button onclick="InventoryModule._toggleBPSyncInfo(this)" title="Informasi"
               style="width:15px;height:15px;border-radius:50%;border:1.5px solid rgba(8,145,178,.5);background:transparent;color:#0891b2;font-size:9px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;font-style:italic;line-height:1">i</button>
           </div>
-          <div style="display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px">${bpCards}</div>
+          <div style="display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-top:8px;padding-bottom:4px;margin-top:-8px">${bpCards}</div>
         </div>`;
     }
   }
@@ -1589,7 +1589,10 @@ const InventoryModule = (() => {
       <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.jumlah||0}" id="ivf-jumlah-${r.id}" style="text-align:right"
         oninput="InventoryModule._onQtyChange('${r.id}',this.value)"
         onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
-      <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.harga||0}" id="ivf-harga-${r.id}" style="text-align:right" onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
+      <td class="iv-num"><input class="iv-inp" type="text" inputmode="numeric" value="${Utils.formatRupiah(r.harga||0)}" id="ivf-harga-${r.id}" style="text-align:right"
+        onfocus="this.value=Utils.parseNum(this.value);this.select()"
+        onblur="this.value=Utils.formatRupiah(Utils.parseNum(this.value))"
+        onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')"></td>
       <td><select class="iv-sel" id="ivf-kode-${r.id}"
             onchange="InventoryModule._onKodeChange('${r.id}')"
             onkeydown="InventoryModule._logRowKeyDown(event,'${r.id}')">
@@ -1821,10 +1824,10 @@ const InventoryModule = (() => {
       // MASUK: pakai harga item (weighted avg dari sisa stok)
       // KELUAR: pakai FIFO weighted avg sesuai qty yang diambil
       if (jenis==='KELUAR') {
-        hargaEl.value = _getFIFOAveragePrice(itemId, qty);
+        hargaEl.value = Utils.formatRupiah(_getFIFOAveragePrice(itemId, qty));
       } else {
         // MASUK: tampilkan harga satuan terbaru (WAC)
-        hargaEl.value = item._weightedAvgPrice || item.hargaSatuan || 0;
+        hargaEl.value = Utils.formatRupiah(item._weightedAvgPrice || item.hargaSatuan || 0);
       }
       // AI: suggest HPP
       const kodeEl = document.getElementById('ivf-kode-'+id);
@@ -1848,7 +1851,7 @@ const InventoryModule = (() => {
       itemNama:  itemHid?.dataset?.nama || g('item-txt')?.value?.trim() || '',
       jenis:     g('jenis')?.value   || 'MASUK',
       jumlah:         parseFloat(g('jumlah')?.value) || 0,
-      harga:          parseFloat(g('harga')?.value)  || 0,
+      harga:          Utils.parseNum(g('harga')?.value) || 0,
       kodeAktivitas:  g('kode')?.value    || '',
       hpp:            g('hpp')?.value==='ya' ? true : g('hpp')?.value==='tidak' ? false : null,
       pengambil:      g('sup')?.value     || '',
@@ -2567,8 +2570,33 @@ const InventoryModule = (() => {
   }
 
   function renderAlert() {
-    const low = _items.filter(i => i.aktif!==false && (i.stokMin||0) > 0 && (i._stok||0) <= (i.stokMin||0))
-                      .sort((a,b) => (a._stok||0) - (b._stok||0));
+    // Item TANPA stokMin (banyak di real data — gampang lupa diisi admin)
+    // sebelumnya TIDAK PERNAH masuk daftar restock sama sekali, meski
+    // stoknya 0/minus — karena syarat lama mewajibkan stokMin > 0 dulu.
+    // Fallback: pakai reorder point berbasis rata-rata pemakaian 30 hari
+    // terakhir (formula sama dgn _suggestRestock, leadTime 3 hari) sebagai
+    // ambang implisit — kalau belum ada histori pemakaian, reorder point
+    // jadi 0 sehingga tetap ke-cover kasus paling kritis (stok habis/minus).
+    // Item yang SUDAH punya stokMin eksplisit tidak disentuh (perilaku lama
+    // dipertahankan persis).
+    const _alertToday  = new Date();
+    const _alertCutoff = new Date(_alertToday.getTime() - 30*86400000).toISOString().slice(0,10);
+    const _alertDays   = Math.max(1, Math.min(30, Math.ceil((_alertToday - new Date(_alertCutoff)) / 86400000)));
+    const _usage30ByItem = {};
+    _logs.forEach(l => {
+      if (l.jenis === 'KELUAR' && l.itemId && (l.tgl||'') >= _alertCutoff) {
+        _usage30ByItem[l.itemId] = (_usage30ByItem[l.itemId]||0) + (l.jumlah||0);
+      }
+    });
+    const low = _items.filter(i => {
+      if (i.aktif === false) return false;
+      const stok = i._stok || 0;
+      const min  = i.stokMin || 0;
+      if (min > 0) return stok <= min;
+      const avgDaily     = (_usage30ByItem[i.id]||0) / _alertDays;
+      const reorderPoint = Math.ceil(avgDaily * 3);
+      return stok <= reorderPoint;
+    }).sort((a,b) => (a._stok||0) - (b._stok||0));
     // Trigger background load kas history utk vendor/harga suggestion — TAPI
     // hanya re-render saat cache BARU pertama kali ter-load. Sebelumnya selalu
     // re-render → infinite loop karena _ensureKasCacheForAutoPO langsung return
@@ -3783,7 +3811,7 @@ const InventoryModule = (() => {
     if (qty <= 0) return;
     const hargaEl = document.getElementById('ivf-harga-'+id);
     if (hargaEl) {
-      hargaEl.value = _getFIFOAveragePrice(row.itemId, qty);
+      hargaEl.value = Utils.formatRupiah(_getFIFOAveragePrice(row.itemId, qty));
     }
   }
 
@@ -3798,9 +3826,9 @@ const InventoryModule = (() => {
     const qty = parseFloat(jumlahEl?.value)||1;
     if (hargaEl) {
       const itemRef = _items.find(i=>i.id===row.itemId);
-      hargaEl.value = jenis==='KELUAR'
+      hargaEl.value = Utils.formatRupiah(jenis==='KELUAR'
         ? _getFIFOAveragePrice(row.itemId, qty)
-        : (itemRef?._weightedAvgPrice || itemRef?.hargaSatuan || 0);
+        : (itemRef?._weightedAvgPrice || itemRef?.hargaSatuan || 0));
     }
     // Re-suggest HPP
     const kodeEl = document.getElementById('ivf-kode-'+id);
