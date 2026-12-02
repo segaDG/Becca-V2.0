@@ -55,12 +55,12 @@ window.POBelanjaPasarModule = (() => {
               ${isSelesai?'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);font-size:28px;font-weight:900;color:rgba(100,116,139,.1);pointer-events:none;letter-spacing:6px;font-style:italic">SELESAI</div>':''}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;position:relative;z-index:1;gap:8px">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${d.periode||'-'}</span>
+                  <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(d.periode||'-')}</span>
                   ${isSelesai?'<span style="font-size:9px;background:rgba(100,116,139,.15);color:#64748b;padding:1px 6px;border-radius:10px;font-weight:700">Selesai</span>':''}
                   ${hasDup?'<span style="font-size:9px;background:rgba(239,68,68,.12);color:#dc2626;padding:1px 6px;border-radius:10px;font-weight:700" title="Form ini overlap dengan dokumen lain — pertimbangkan hapus salah satu">⚠ DUPLIKAT</span>':''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
-                  <span style="font-size:11px;color:var(--text-3)">Oleh: ${d.namaPetugas||'-'}</span>
+                  <span style="font-size:11px;color:var(--text-3)">Oleh: ${Utils.esc(d.namaPetugas||'-')}</span>
                   ${canEdit && !isSelesai ? `<button onclick="event.stopPropagation();POBelanjaPasarModule._deleteFromList('${d.id}')" title="Hapus form ini" style="background:transparent;border:none;cursor:pointer;font-size:14px;line-height:1;padding:2px 6px;border-radius:4px;color:#ef4444">✕</button>` : ''}
                 </div>
               </div>
@@ -220,7 +220,7 @@ window.POBelanjaPasarModule = (() => {
     if (conflict) {
       const ok = await Modal.confirm({
         title: '⚠ Form sudah dipakai di dokumen lain',
-        message: `Sebagian form yang dipilih sudah ada di:<br><strong>🛒 ${conflict.periode||'-'}</strong> (oleh ${conflict.namaPetugas||'-'})<br><br>Klik <strong>Buka yang ada</strong> untuk lanjut edit dokumen tsb, atau <strong>Batal</strong> untuk pilih form lain.`,
+        message: `Sebagian form yang dipilih sudah ada di:<br><strong>🛒 ${Utils.esc(conflict.periode||'-')}</strong> (oleh ${Utils.esc(conflict.namaPetugas||'-')})<br><br>Klik <strong>Buka yang ada</strong> untuk lanjut edit dokumen tsb, atau <strong>Batal</strong> untuk pilih form lain.`,
         confirmText: 'Buka yang ada', cancelText: 'Batal',
       });
       if (ok) {
@@ -380,7 +380,7 @@ window.POBelanjaPasarModule = (() => {
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button onclick="POBelanjaPasarModule._goStep(1)" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Ubah Form</button>
         <button onclick="POBelanjaPasarModule.backToList()" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Daftar</button>
-        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${_doc.periode}</span>
+        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(_doc.periode)}</span>
         <span style="font-size:11px;color:var(--text-3)">${items.length} items (PASAR+PARTIAL) dari ${(_doc.selectedForms||[]).length} form</span>
         <div style="margin-left:auto;display:flex;gap:6px">
           ${!locked ? `<button onclick="POBelanjaPasarModule._saveDoc()" style="padding:6px 14px;border:none;border-radius:7px;background:#059669;color:#fff;font-size:12px;cursor:pointer;font-weight:700">Simpan</button>` : ''}
@@ -415,7 +415,7 @@ window.POBelanjaPasarModule = (() => {
         /* Row STOK: dim + abu sampai user input BELI QTY > 0 */
         #bp-table tr.bp-row-stok{opacity:.7}
         #bp-table tr.bp-row-stok td{color:var(--text-3)}
-        #bp-table tr.bp-row-stok input[type="number"]{background:rgba(100,116,139,.06)}
+        #bp-table tr.bp-row-stok .bp-beli-input{background:rgba(100,116,139,.06)}
         #bp-table .bp-badge-stok{display:inline-block;font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);padding:1px 5px;border-radius:9px;margin-left:6px;letter-spacing:.04em}
         #bp-table .bp-badge-req{display:inline-block;font-size:9px;font-weight:700;color:#6366f1;background:rgba(99,102,241,.12);padding:1px 5px;border-radius:9px;margin-left:6px;letter-spacing:.04em}
         /* Sticky thead — background SOLID supaya row di bawah tidak tembus saat scroll.
@@ -460,7 +460,7 @@ window.POBelanjaPasarModule = (() => {
             return `<tr data-row-idx="${i}" class="${isStok?'bp-row-stok':''}" style="border-bottom:1px solid var(--border);${bg}">
               <td style="padding:12px 6px;text-align:center;color:var(--text-3);font-size:10px">${i+1}</td>
               <td class="bp-item-cell" title="${(it.item||'').replace(/"/g,'&quot;')}${isStok?' — STOK CUKUP':''}${(()=>{const d=_fmtDateShifts(it.dateShifts);return d?'&#10;Kebutuhan: '+d.replace(/"/g,'&quot;'):'';})()}">
-                <div class="bp-item-name">${it.item}${isStok?'<span class="bp-badge-stok" title="Stok gudang cukup — opsional beli untuk tambah stok">STOK</span>':''}${it.fromRequest?'<span class="bp-badge-req" title="Dari Request Barang">REQUEST</span>':''}</div>
+                <div class="bp-item-name">${Utils.esc(it.item)}${isStok?'<span class="bp-badge-stok" title="Stok gudang cukup — opsional beli untuk tambah stok">STOK</span>':''}${it.fromRequest?'<span class="bp-badge-req" title="Dari Request Barang">REQUEST</span>':''}</div>
                 ${(()=>{const d=_fmtDateShifts(it.dateShifts);return d?`<div class="bp-item-sub">📅 ${d}</div>`:'';})()}
               </td>
               <td style="padding:12px 6px;text-align:right;font-family:var(--font-mono);color:${(it.stokGudang||0)>0?'#10b981':'var(--text-3)'};font-weight:600">${_n2(it.stokGudang||0)}</td>
@@ -468,14 +468,14 @@ window.POBelanjaPasarModule = (() => {
               <td style="padding:8px 4px;text-align:right;background:rgba(0,0,0,.02)">
                 ${locked
                   ? `<span style="font-family:var(--font-mono);font-weight:700">${_n2(it.totalQty)}</span>`
-                  : `<input type="number" min="0" step="0.5" value="${it.totalQty||''}" data-idx="${i}"
+                  : `<input type="text" inputmode="decimal" value="${it.totalQty||''}" data-idx="${i}"
                       class="bp-beli-input"
-                      onchange="POBelanjaPasarModule._onBeliQtyChange(${i},+this.value)"
+                      onchange="POBelanjaPasarModule._onBeliQtyChange(${i},Utils.parseNum(this.value))"
                       title="Bisa lebih besar dari kebutuhan bersih — selebihnya akan jadi stok gudang."
                       style="width:100%;max-width:70px;border:1px solid var(--border);border-radius:4px;padding:6px;text-align:right;font-family:var(--font-mono);font-size:12px;font-weight:700;background:var(--surface)"
                       onfocus="this.select()">`}
               </td>
-              <td style="padding:12px 6px;color:var(--text-2)">${it.satuan}</td>
+              <td style="padding:12px 6px;color:var(--text-2)">${Utils.esc(it.satuan)}</td>
               <td style="padding:12px 6px;text-align:right;font-family:var(--font-mono);font-size:11px">${it.harga ? rp(it.harga) : '-'}</td>
               <td id="bp-total-${i}" style="padding:12px 6px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:11px">${total ? rp(total) : '-'}</td>
               <td style="padding:8px 4px;text-align:right;background:rgba(5,150,105,.04)">
@@ -483,7 +483,7 @@ window.POBelanjaPasarModule = (() => {
                   ? `<span style="font-family:var(--font-mono);font-weight:600">${_n2(it.qtyCikopo)}</span>`
                   : `<input type="text" inputmode="decimal" value="${it.qtyCikopo||''}" data-idx="${i}" placeholder="0"
                       class="bp-cikopo-input"
-                      onchange="POBelanjaPasarModule._onCikopoChange(${i},+this.value)"
+                      onchange="POBelanjaPasarModule._onCikopoChange(${i},Utils.parseNum(this.value))"
                       onkeydown="POBelanjaPasarModule._onCikopoKey(event,${i})"
                       style="width:70px;border:1px solid var(--border);border-radius:4px;padding:6px;text-align:right;font-family:var(--font-mono);font-size:12px;background:var(--surface)"
                       onfocus="this.select()">`}
@@ -493,7 +493,7 @@ window.POBelanjaPasarModule = (() => {
                   ? `<span style="font-family:var(--font-mono);font-weight:600">${_n2(it.qtySupplier)}</span>`
                   : `<input type="text" inputmode="decimal" value="${it.qtySupplier||''}" data-idx="${i}" placeholder="0"
                       class="bp-supplier-input"
-                      onchange="POBelanjaPasarModule._onSupplierChange(${i},+this.value)"
+                      onchange="POBelanjaPasarModule._onSupplierChange(${i},Utils.parseNum(this.value))"
                       onkeydown="POBelanjaPasarModule._onSupplierKey(event,${i})"
                       style="width:70px;border:1px solid var(--border);border-radius:4px;padding:6px;text-align:right;font-family:var(--font-mono);font-size:12px;background:var(--surface)"
                       onfocus="this.select()">`}
@@ -572,7 +572,7 @@ window.POBelanjaPasarModule = (() => {
     // Handle Enter, Tab, atau "→I" key di Android (kadang fire keydown 'Tab')
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
-      _onCikopoChange(idx, +e.target.value);
+      _onCikopoChange(idx, Utils.parseNum(e.target.value));
       const inputs = document.querySelectorAll('.bp-cikopo-input');
       const next = [...inputs].find(el => +el.dataset.idx === idx + 1);
       if (next) { next.focus(); next.select(); }
@@ -595,7 +595,7 @@ window.POBelanjaPasarModule = (() => {
   function _onSupplierKey(e, idx) {
     if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault();
-      _onSupplierChange(idx, +e.target.value);
+      _onSupplierChange(idx, Utils.parseNum(e.target.value));
       const inputs = document.querySelectorAll('.bp-supplier-input');
       const next = [...inputs].find(el => +el.dataset.idx === idx + 1);
       if (next) { next.focus(); next.select(); }
@@ -708,7 +708,7 @@ window.POBelanjaPasarModule = (() => {
     let html = `
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button onclick="POBelanjaPasarModule._goStep(3)" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Pembagian Lokasi</button>
-        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${_doc.periode}</span>
+        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(_doc.periode)}</span>
         ${locked ? '<span style="font-size:10px;font-weight:700;color:#64748b;background:rgba(100,116,139,.12);padding:2px 8px;border-radius:10px">Selesai</span>' : ''}
         <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
           <button onclick="POBelanjaPasarModule._printCikopo()" style="padding:6px 12px;border:1px solid rgba(5,150,105,.4);border-radius:7px;background:rgba(5,150,105,.08);color:#059669;font-size:12px;cursor:pointer;font-weight:600">Print Cikopo</button>
@@ -735,9 +735,9 @@ window.POBelanjaPasarModule = (() => {
           </tr></thead>
           <tbody>${cikopo.map((it,i) => `<tr style="border-bottom:1px solid var(--border);${i%2?'background:rgba(0,0,0,.012)':''}">
             <td style="padding:8px 6px;text-align:center;color:var(--text-3);font-size:10px">${i+1}</td>
-            <td style="padding:8px 6px;font-weight:600">${it.item}</td>
+            <td style="padding:8px 6px;font-weight:600">${Utils.esc(it.item)}</td>
             <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);font-weight:700">${_n2(it.qty)}</td>
-            <td style="padding:8px 6px;color:var(--text-2)">${it.satuan}</td>
+            <td style="padding:8px 6px;color:var(--text-2)">${Utils.esc(it.satuan)}</td>
             <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono)">${it.harga ? rp(it.harga) : '-'}</td>
             <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);font-weight:600">${it.harga ? rp(it.qty * it.harga) : '-'}</td>
           </tr>`).join('')}
@@ -769,9 +769,9 @@ window.POBelanjaPasarModule = (() => {
             <table style="width:100%;border-collapse:collapse;font-size:11px">
               <tbody>${items.map((it,i) => `<tr style="border-bottom:1px solid var(--border);${i%2?'background:rgba(0,0,0,.012)':''}">
                 <td style="padding:6px">${i+1}</td>
-                <td style="padding:6px;font-weight:600">${it.item}</td>
+                <td style="padding:6px;font-weight:600">${Utils.esc(it.item)}</td>
                 <td style="padding:6px;text-align:right;font-family:var(--font-mono);font-weight:600">${_n2(it.qty)}</td>
-                <td style="padding:6px;color:var(--text-3)">${it.satuan}</td>
+                <td style="padding:6px;color:var(--text-3)">${Utils.esc(it.satuan)}</td>
                 <td style="padding:6px;text-align:right;font-family:var(--font-mono)">${it.harga ? rp(it.harga) : '-'}</td>
                 <td style="padding:6px;text-align:right;font-family:var(--font-mono);font-weight:600">${it.harga ? rp(it.qty * it.harga) : '-'}</td>
               </tr>`).join('')}</tbody>
@@ -790,14 +790,14 @@ window.POBelanjaPasarModule = (() => {
     const rpP = n => n ? Math.round(Number(n)).toLocaleString('id')+',-' : '';
     const rows = items.map((it,i) => `<tr style="border-bottom:1px solid #eee;${i%2?'background:#f9f9f9':''}">
       <td style="padding:4px 6px;font-size:10px;text-align:center">${i+1}</td>
-      <td style="padding:4px 6px;font-size:10px;font-weight:600">${it.item}</td>
+      <td style="padding:4px 6px;font-size:10px;font-weight:600">${Utils.esc(it.item)}</td>
       <td style="padding:4px 6px;font-size:10px;text-align:right;font-weight:600">${_n2(it.qty)}</td>
-      <td style="padding:4px 6px;font-size:10px">${it.satuan}</td>
+      <td style="padding:4px 6px;font-size:10px">${Utils.esc(it.satuan)}</td>
       <td style="padding:4px 6px;font-size:10px;text-align:right">${it.harga?rpP(it.harga):''}</td>
       <td style="padding:4px 6px;font-size:10px;text-align:right;font-weight:600">${it.harga?rpP(it.qty*it.harga):''}</td>
     </tr>`).join('');
     _openPrint('PASAR CIKOPO', '#059669', `
-      <div style="font-size:10px;color:#666;margin-bottom:8px">Gabungan semua tanggal & shift | Periode: ${_doc.periode}</div>
+      <div style="font-size:10px;color:#666;margin-bottom:8px">Gabungan semua tanggal & shift | Periode: ${Utils.esc(_doc.periode)}</div>
       <table><thead><tr style="background:#059669;color:#fff">
         <th style="padding:5px;font-size:9px;width:25px">NO</th><th style="padding:5px;font-size:9px;text-align:left">ITEM</th>
         <th style="padding:5px;font-size:9px;text-align:right;width:50px">QTY</th><th style="padding:5px;font-size:9px;width:45px">SAT</th>
@@ -832,15 +832,15 @@ window.POBelanjaPasarModule = (() => {
             <th style="padding:5px;font-size:9px;text-align:right;width:80px">HARGA</th><th style="padding:5px;font-size:9px;text-align:right;width:90px">TOTAL</th>
           </tr></thead><tbody>${items.map((it,i) => `<tr style="border-bottom:1px solid #eee;${i%2?'background:#f9f9f9':''}">
             <td style="padding:4px 6px;font-size:10px;text-align:center">${i+1}</td>
-            <td style="padding:4px 6px;font-size:10px;font-weight:600">${it.item}</td>
+            <td style="padding:4px 6px;font-size:10px;font-weight:600">${Utils.esc(it.item)}</td>
             <td style="padding:4px 6px;font-size:10px;text-align:right;font-weight:600">${_n2(it.qty)}</td>
-            <td style="padding:4px 6px;font-size:10px">${it.satuan}</td>
+            <td style="padding:4px 6px;font-size:10px">${Utils.esc(it.satuan)}</td>
             <td style="padding:4px 6px;font-size:10px;text-align:right">${it.harga?rpP(it.harga):''}</td>
             <td style="padding:4px 6px;font-size:10px;text-align:right;font-weight:600">${it.harga?rpP(it.qty*it.harga):''}</td>
           </tr>`).join('')}</tbody></table></div>`;
       });
     });
-    _openPrint('PS. KARAWANG', '#4f46e5', `<div style="font-size:10px;color:#666;margin-bottom:8px">Per tanggal & shift | Periode: ${_doc.periode}</div>${tables}`);
+    _openPrint('PS. KARAWANG', '#4f46e5', `<div style="font-size:10px;color:#666;margin-bottom:8px">Per tanggal & shift | Periode: ${Utils.esc(_doc.periode)}</div>${tables}`);
   }
 
   function _openPrint(title, color, body) {
@@ -851,7 +851,7 @@ window.POBelanjaPasarModule = (() => {
     <div style="margin-bottom:12px">
       <div style="font-size:11px;font-weight:700;color:${color};background:${color}11;display:inline-block;padding:2px 8px;border-radius:3px">BPS</div>
       <div style="font-size:20px;font-weight:900;margin-top:4px">FORM BELANJA PASAR — ${title}</div>
-      <div style="font-size:10px;color:#666;margin-top:2px">Petugas: ${_doc.namaPetugas||'-'}</div>
+      <div style="font-size:10px;color:#666;margin-top:2px">Petugas: ${Utils.esc(_doc.namaPetugas||'-')}</div>
     </div>${body}</body></html>`;
     const w = window.open('','_blank','width=800,height=900');
     if (w) { w.document.write(html); w.document.close(); }

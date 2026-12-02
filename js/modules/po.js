@@ -107,7 +107,7 @@ else { window.POModule = (() => {
     el.innerHTML = '<div style="text-align:center;padding:48px;color:var(--text-3)">Memuat...</div>';
     await new Promise((resolve, reject) => {
       const base = 'js/modules/po-belanja-pasar.js';
-      const ver = '?v=20260720a';
+      const ver = '?v=20261202a';
       // Remove old script tag if exists (force reload fresh version)
       const old = document.querySelector(`script[src^="${base}"]`);
       if (old) old.remove();
@@ -262,7 +262,7 @@ else { window.POModule = (() => {
       req.penanggungJawab = Auth.currentUser()?.nama || Auth.currentUser()?.username || '';
       await DB.saveInventoryLog(req);
       Modal.close(window._reqApproveMid);
-      Notify.success(`${Utils.esc(req.itemNama)} ditambahkan ke Belanja Pasar (kolom Supplier)`);
+      Notify.success(`${req.itemNama} ditambahkan ke Belanja Pasar (kolom Supplier)`);
       _renderRequestCards(); _updateTabBadges();
       DB.logActivity?.({ type: 'approve_request', detail: `Approve request: ${req.itemNama} ${jumlah} ${req.kodeAktivitas || ''} → BP ${bp.periode || ''}`, rowId: req.id });
       const actor = Auth.currentUser()?.nama || Auth.currentUser()?.username || '';
@@ -372,7 +372,7 @@ else { window.POModule = (() => {
       req.rejectedAt = new Date().toISOString();
       await DB.saveInventoryLog(req);
       Modal.close(window._reqRejectMid);
-      Notify.success(`Request ${Utils.esc(req.itemNama)} ditolak`);
+      Notify.success(`Request ${req.itemNama} ditolak`);
       _renderRequestCards(); _updateTabBadges();
       DB.logActivity?.({ type: 'reject_request', detail: `Tolak request: ${req.itemNama} — ${alasan}`, rowId: req.id });
       const actor = Auth.currentUser()?.nama || Auth.currentUser()?.username || '';
@@ -417,14 +417,14 @@ else { window.POModule = (() => {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;position:relative;z-index:1">
             <div style="display:flex;align-items:center;gap:8px">
               <span style="font-size:10px;font-weight:800;color:#fff;background:${isSelesai?'#64748b':'#dc2626'};padding:1px 6px;border-radius:4px;font-family:var(--font-mono)">#${chainIdx+1}</span>
-              <span style="font-size:12px;font-weight:700;color:${isSelesai?'#64748b':'#dc2626'};font-family:var(--font-mono)">${d.nomorEstimasi||''}</span>
-              <span style="font-size:11px;color:var(--text-3)">${d.periode||'-'}</span>
+              <span style="font-size:12px;font-weight:700;color:${isSelesai?'#64748b':'#dc2626'};font-family:var(--font-mono)">${Utils.esc(d.nomorEstimasi||'')}</span>
+              <span style="font-size:11px;color:var(--text-3)">${Utils.esc(d.periode||'-')}</span>
               ${isSelesai ? '<span style="font-size:9px;background:rgba(100,116,139,.15);color:#64748b;padding:1px 6px;border-radius:10px;font-weight:700">Selesai</span>' : ''}
               ${isConfirmed?'<span style="font-size:9px;background:rgba(16,185,129,.12);color:#10b981;padding:1px 6px;border-radius:10px;font-weight:700">✓ Confirmed</span>':''}
               ${!isConfirmed && d.pendingFinance ? '<span style="font-size:9px;background:rgba(245,158,11,.12);color:#f59e0b;padding:1px 6px;border-radius:10px;font-weight:700">⏳ Pending Finance</span>' : ''}
               ${d.status==='arsip'?'<span style="font-size:9px;background:rgba(100,116,139,.1);color:var(--text-3);padding:1px 6px;border-radius:10px;font-weight:600">Arsip</span>':''}
             </div>
-            <span style="font-size:11px;color:var(--text-3)">Oleh: ${d.namaPetugas||'-'}</span>
+            <span style="font-size:11px;color:var(--text-3)">Oleh: ${Utils.esc(d.namaPetugas||'-')}</span>
           </div>
           <div style="display:flex;gap:14px;font-size:12px;color:var(--text-2);flex-wrap:wrap;position:relative;z-index:1">
             <span>Kebutuhan: <strong style="color:var(--text)">${rp(kebutuhan)||'-'}</strong></span>
@@ -528,7 +528,7 @@ else { window.POModule = (() => {
             return `<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12px;${i%2?'background:rgba(0,0,0,.012)':''}">
               <input type="checkbox" class="sup-imp-chk" data-idx="${i}" data-key="${(it.item||'').toLowerCase().trim()}" checked
                 style="width:16px;height:16px;accent-color:#f59e0b;cursor:pointer">
-              <span style="flex:1;font-weight:500">${it.item}</span>
+              <span style="flex:1;font-weight:500">${Utils.esc(it.item)}</span>
               <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3);min-width:80px;text-align:right">${it.qtySupplier} ${it.satuan || ''}</span>
               <span style="font-family:var(--font-mono);font-size:11px;font-weight:600;color:#d97706;min-width:90px;text-align:right">${Utils.formatRupiah(total, true)}</span>
             </label>`;
@@ -559,6 +559,8 @@ else { window.POModule = (() => {
     const checkedSet = new Set(checked);
     let added = 0;
     target.items = target.items || [];
+    const pushedItems = [];
+    const flaggedBpItems = [];
     bp.items.forEach(it => {
       const key = (it.item || '').toLowerCase().trim();
       if (!checkedSet.has(key)) return;
@@ -566,7 +568,7 @@ else { window.POModule = (() => {
       if (it.supplierImportedTo) return;
       const qty   = it.qtySupplier;
       const harga = it.harga || 0;
-      target.items.push({
+      const newItem = {
         id: 'item_' + Utils.uid(),
         namaBarang: it.item,
         qty,
@@ -575,8 +577,11 @@ else { window.POModule = (() => {
         harga,
         totalHarga: qty * harga,
         alokasiDanaReal: 0,
-      });
+      };
+      target.items.push(newItem);
+      pushedItems.push(newItem);
       it.supplierImportedTo = target.id;
+      flaggedBpItems.push(it);
       added++;
     });
 
@@ -592,6 +597,10 @@ else { window.POModule = (() => {
       _updateTabBadges();
       _renderList('active');
     } catch (e) {
+      // Rollback mutasi optimistic — save gagal, jangan biarkan state di memori
+      // "berbohong" (item sudah ter-push / sudah ditandai imported padahal belum tersimpan).
+      target.items = target.items.filter(it => !pushedItems.includes(it));
+      flaggedBpItems.forEach(it => { it.supplierImportedTo = null; });
       Notify.error('Gagal import: ' + (e.message || ''));
     }
   }
@@ -671,9 +680,9 @@ else { window.POModule = (() => {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
           <div class="form-group"><label class="form-label">Nomor Estimasi / Nama File PDF</label>
-            <input class="form-control" id="po-nomor-estimasi-${id}" value="${doc.nomorEstimasi||''}" onchange="POModule._saveMeta('${id}','nomorEstimasi',this.value)" style="font-family:var(--font-mono);font-weight:700" ${locked?'disabled':''}></div>
+            <input class="form-control" id="po-nomor-estimasi-${id}" value="${Utils.esc(doc.nomorEstimasi||'')}" onchange="POModule._saveMeta('${id}','nomorEstimasi',this.value)" style="font-family:var(--font-mono);font-weight:700" ${locked?'disabled':''}></div>
           <div class="form-group"><label class="form-label">Dibuat oleh</label>
-            <input class="form-control" value="${doc.namaPetugas||''}" disabled style="background:var(--surface2)"></div>
+            <input class="form-control" value="${Utils.esc(doc.namaPetugas||'')}" disabled style="background:var(--surface2)"></div>
           <div class="form-group"><label class="form-label">Tanggal Awal Periode</label>
             <input class="form-control" type="date" value="${doc.periodeAwal||''}" onchange="POModule._saveMeta('${id}','periodeAwal',this.value)" ${locked?'disabled':''}></div>
           <div class="form-group"><label class="form-label">Tanggal Akhir Periode</label>
@@ -885,10 +894,10 @@ else { window.POModule = (() => {
     const dbl = locked ? '' : `ondblclick="POModule._startEdit('${docId}',${i},event)"`;
     return `<tr data-idx="${i}" ${dbl} style="border-bottom:1px solid var(--border);${bg};${locked?'':'cursor:pointer'}">
       <td style="padding:12px 6px;text-align:center;color:var(--text-3);font-size:10px">${it.namaBarang?i+1:''}</td>
-      <td style="padding:12px 8px;font-size:12px">${it.namaBarang||''}</td>
+      <td style="padding:12px 8px;font-size:12px">${Utils.esc(it.namaBarang||'')}</td>
       <td style="padding:12px 8px;font-size:12px;text-align:right;font-family:var(--font-mono)">${it.qty||''}</td>
-      <td style="padding:12px 8px;font-size:12px">${it.satuan||''}</td>
-      <td style="padding:12px 8px;font-size:12px;color:var(--text-2)">${it.keterangan||''}</td>
+      <td style="padding:12px 8px;font-size:12px">${Utils.esc(it.satuan||'')}</td>
+      <td style="padding:12px 8px;font-size:12px;color:var(--text-2)">${Utils.esc(it.keterangan||'')}</td>
       <td style="padding:12px 8px;font-size:12px;text-align:right;font-family:var(--font-mono)">${h ? rp(h) : ''}</td>
       <td style="padding:12px 8px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:11px;background:rgba(71,85,105,.07);color:${t?'var(--text)':'var(--text-3)'}">${t ? rp(t) : ''}</td>
       <td style="padding:12px 8px;font-size:12px;text-align:right;font-family:var(--font-mono);background:rgba(244,63,94,.05)">${a ? rp(a) : ''}</td>
@@ -910,12 +919,12 @@ else { window.POModule = (() => {
     return `<tr class="po-editing" data-idx="${i}" style="border-bottom:1px solid var(--border);${bg};outline:2px solid rgba(99,102,241,.4);outline-offset:-2px;position:relative;z-index:1">
       <td style="padding:12px 6px;text-align:center;color:var(--text-3);font-size:10px">${it.namaBarang?i+1:''}</td>
       <td style="padding:4px" data-key="namaBarang"><input value="${esc(it.namaBarang)}" ${kd} style="${ist}"></td>
-      <td style="padding:4px" data-key="qty"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.qty||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
+      <td style="padding:4px" data-key="qty"><input type="text" inputmode="decimal" value="${it.qty||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
       <td style="padding:4px" data-key="satuan"><input value="${esc(it.satuan)}" ${kd} style="${ist}"></td>
       <td style="padding:4px" data-key="keterangan"><input value="${esc(it.keterangan)}" ${kd} style="${ist}"></td>
-      <td style="padding:4px" data-key="harga"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.harga||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
+      <td style="padding:4px" data-key="harga"><input type="text" inputmode="decimal" value="${it.harga||''}" ${kd} oninput="POModule._liveCalc(this)" style="${nst}" onfocus="this.select()"></td>
       <td class="po-total-cell" style="padding:12px 8px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:11px;background:rgba(71,85,105,.07);color:${it.totalHarga?'var(--text)':'var(--text-3)'}">${it.totalHarga ? rp(it.totalHarga) : ''}</td>
-      <td style="padding:4px;background:rgba(244,63,94,.05)" data-key="alokasiDanaReal"><input type="text" inputmode="numeric" pattern="[0-9]*" value="${it.alokasiDanaReal||''}" ${kd} style="${nst};background:rgba(244,63,94,.03)" onfocus="this.select()"></td>
+      <td style="padding:4px;background:rgba(244,63,94,.05)" data-key="alokasiDanaReal"><input type="text" inputmode="decimal" value="${it.alokasiDanaReal||''}" ${kd} style="${nst};background:rgba(244,63,94,.03)" onfocus="this.select()"></td>
     </tr>`;
   }
 
@@ -969,7 +978,7 @@ else { window.POModule = (() => {
       const input = td.querySelector('input');
       if (!input || !key) return;
       if (key === 'qty' || key === 'harga' || key === 'alokasiDanaReal') {
-        item[key] = parseFloat(input.value) || 0;
+        item[key] = Utils.parseNum(input.value) || 0;
       } else {
         item[key] = input.value;
       }
@@ -1028,8 +1037,8 @@ else { window.POModule = (() => {
   function _liveCalc(input) {
     const tr = input.closest('tr');
     if (!tr) return;
-    const q = parseFloat(tr.querySelector('td[data-key="qty"] input')?.value) || 0;
-    const h = parseFloat(tr.querySelector('td[data-key="harga"] input')?.value) || 0;
+    const q = Utils.parseNum(tr.querySelector('td[data-key="qty"] input')?.value) || 0;
+    const h = Utils.parseNum(tr.querySelector('td[data-key="harga"] input')?.value) || 0;
     const totalTd = tr.querySelector('.po-total-cell');
     if (!totalTd) return;
     const t = q * h;
@@ -1047,10 +1056,12 @@ else { window.POModule = (() => {
     const key = _COL[colIdx];
     if (!key || key==='totalHarga') return;
     const isNum = key==='qty'||key==='harga'||key==='alokasiDanaReal';
-    const parsed = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+    const parsed = isNum ? Utils.parseNum(val) : val;
     let changed = 0;
+    const prevItems = [];
     targetRows.forEach(ri => {
       if (!doc.items[ri]) return;
+      prevItems.push({ ri, snap: {...doc.items[ri]} });
       doc.items[ri][key] = parsed;
       if (key==='qty'||key==='harga') doc.items[ri].totalHarga = (Number(doc.items[ri].qty)||0)*(Number(doc.items[ri].harga)||0);
       changed++;
@@ -1064,7 +1075,10 @@ else { window.POModule = (() => {
         await DB.savePO(doc);
         Notify.success(changed+' baris diperbarui');
       } catch (e) {
-        Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+        prevItems.forEach(({ri, snap}) => { doc.items[ri] = snap; });
+        if (tbody) tbody.innerHTML = doc.items.map((it,i) => _viewRow(docId, it, i, locked)).join('');
+        _updateFooter(docId);
+        Notify.error('Gagal menyimpan ke server', 'Perubahan dibatalkan. Coba lagi.');
       }
     }
   }
@@ -1114,14 +1128,16 @@ else { window.POModule = (() => {
     const doc = _data.find(d => d.id === docId);
     if (!doc || doc.status==='selesai'||doc.status==='arsip') return;
     let changed = 0;
+    const prevItems = [];
     pasteRows.forEach((cols, ri) => {
       const ii = startRow + ri;
       if (!doc.items[ii]) return;
+      prevItems.push({ ri: ii, snap: {...doc.items[ii]} });
       cols.forEach((val, ci) => {
         const key = _COL[startCol + ci];
         if (!key || key==='totalHarga') return;
         const isNum = key==='qty'||key==='harga'||key==='alokasiDanaReal';
-        doc.items[ii][key] = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+        doc.items[ii][key] = isNum ? Utils.parseNum(val) : val;
         if (key==='qty'||key==='harga') doc.items[ii].totalHarga = (Number(doc.items[ii].qty)||0)*(Number(doc.items[ii].harga)||0);
       });
       changed++;
@@ -1135,7 +1151,10 @@ else { window.POModule = (() => {
         await DB.savePO(doc);
         Notify.success(changed+' baris dipaste');
       } catch (e) {
-        Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+        prevItems.forEach(({ri, snap}) => { doc.items[ri] = snap; });
+        if (tbody) tbody.innerHTML = doc.items.map((it,i) => _viewRow(docId, it, i, locked)).join('');
+        _updateFooter(docId);
+        Notify.error('Gagal menyimpan ke server', 'Perubahan dibatalkan. Coba lagi.');
       }
     }
   }
@@ -1231,7 +1250,9 @@ else { window.POModule = (() => {
       await DB.savePO(doc);
       Notify.success('Baris di-paste');
     } catch (e) {
-      Notify.error('Gagal menyimpan ke server', 'Perubahan mungkin tidak tersimpan. Coba lagi.');
+      doc.items.splice(idx + 1, 1);
+      openAnggaran(docId);
+      Notify.error('Gagal menyimpan ke server', 'Perubahan dibatalkan. Coba lagi.');
     }
   }
   function _deleteRow(docId, idx) {
@@ -1410,8 +1431,8 @@ else { window.POModule = (() => {
             return `<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
               <input type="radio" name="bp-pick" value="${bp.id}" style="accent-color:#059669;width:16px;height:16px">
               <div>
-                <div style="font-weight:600;font-size:13px">🛒 ${bp.periode||'-'}</div>
-                <div style="font-size:11px;color:var(--text-3)">${n} items · Total ${rp(total)} · ${bp.namaPetugas||'-'}</div>
+                <div style="font-weight:600;font-size:13px">🛒 ${Utils.esc(bp.periode||'-')}</div>
+                <div style="font-size:11px;color:var(--text-3)">${n} items · Total ${rp(total)} · ${Utils.esc(bp.namaPetugas||'-')}</div>
               </div>
             </label>`;
           }).join('')}
@@ -1578,10 +1599,10 @@ else { window.POModule = (() => {
       const t = Number(it.totalHarga)||0;
       const a = Number(it.alokasiDanaReal)||0;
       return `<tr style="border-bottom:1px solid #eee;${i%2?'background:#f9f9f9':''}">
-        <td style="padding:4px 8px;font-size:10px">${it.namaBarang||''}</td>
+        <td style="padding:4px 8px;font-size:10px">${Utils.esc(it.namaBarang||'')}</td>
         <td style="padding:4px 6px;text-align:center;font-size:10px">${it.qty||''}</td>
-        <td style="padding:4px 6px;text-align:center;font-size:10px">${it.satuan||''}</td>
-        <td style="padding:4px 6px;font-size:10px">${it.keterangan||''}</td>
+        <td style="padding:4px 6px;text-align:center;font-size:10px">${Utils.esc(it.satuan||'')}</td>
+        <td style="padding:4px 6px;font-size:10px">${Utils.esc(it.keterangan||'')}</td>
         <td style="padding:4px 6px;text-align:right;font-size:10px">${h?rpP(h):''}</td>
         <td style="padding:4px 6px;text-align:right;font-size:10px;font-weight:600;background:rgba(71,85,105,.05)">${t?rpP(t):''}</td>
         <td style="padding:4px 6px;text-align:right;font-size:10px;background:rgba(244,63,94,.04)">${a?rpP(a):''}</td>
@@ -1601,7 +1622,7 @@ else { window.POModule = (() => {
       <div style="text-align:right">
         <div style="font-size:10px;font-weight:700;color:#1a1a2e;background:#f5f5f5;padding:4px 10px;border-radius:5px;font-family:monospace;letter-spacing:.5px">${filename}</div>
         <div style="font-size:9px;color:#666;margin-top:3px">Estimation Number #${doc.nomorEstimasi||''}</div>
-        <div style="font-size:10px;margin-top:4px"><span style="color:#666">Nama Petugas:</span> <strong style="font-size:18px;color:#dc2626">${doc.namaPetugas||''}</strong></div>
+        <div style="font-size:10px;margin-top:4px"><span style="color:#666">Nama Petugas:</span> <strong style="font-size:18px;color:#dc2626">${Utils.esc(doc.namaPetugas||'')}</strong></div>
         ${doc.confirmedBy?`<div style="font-size:9px;color:#10b981;margin-top:2px">✓ Confirmed by ${doc.confirmedBy}</div>`:''}</div>
     </div>
     <div style="font-size:10px;color:#666;margin-bottom:8px;padding:6px 10px;background:#fafafa;border:1px solid #eee;border-radius:4px"><strong>Tujuan</strong><br>Lembaran estimasi anggaran ini di buat untuk menghitung anggaran yang akan dikeluarkan untuk keperluan operasional dan gaji pada periode yang bersangkutan.</div>
