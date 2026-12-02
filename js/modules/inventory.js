@@ -739,6 +739,11 @@ const InventoryModule = (() => {
   }
 
   async function _renderSyncDashboard(tab) {
+    // Kartu sync pakai data-tip (popup custom position:fixed, bukan title=""
+    // native) supaya tooltip tanggal/shift tidak pernah ke-clip oleh wrapper
+    // overflow-x:auto di sekitarnya — init idempotent, aman dipanggil berkali-kali.
+    Utils._injectHelpTipCss?.();
+    Utils._initHelpTipHandler?.();
     let el = document.getElementById('inv-sync-dash');
     if (!el) {
       el = document.createElement('div'); el.id = 'inv-sync-dash';
@@ -782,7 +787,7 @@ const InventoryModule = (() => {
       const statusText = isFullSync ? 'Synced' : syncedCount > 0 ? (needsUpdate ? 'Update' : 'Partial') : 'Belum';
       const statusBg = isFullSync ? 'rgba(16,185,129,.1)' : syncedCount > 0 ? 'rgba(245,158,11,.1)' : 'var(--surface2)';
 
-      return `<button onclick="InventoryModule.syncFormProduksi('${f.id}')" title="${f.tanggal} ${shiftLabel}"
+      return `<button onclick="InventoryModule.syncFormProduksi('${f.id}')" data-tip="${Utils.esc(f.tanggal + ' ' + shiftLabel)}"
         style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;
         border:1px solid ${isFullSync?'rgba(16,185,129,.3)':syncedCount>0?'rgba(245,158,11,.3)':'var(--border)'};
         border-radius:8px;background:${statusBg};cursor:pointer;min-width:70px;transition:.15s;
@@ -2569,6 +2574,51 @@ const InventoryModule = (() => {
     return Number.isInteger(r) ? String(r) : String(r).replace(/\.?0+$/, '');
   }
 
+  // State tabel Stok Menipis — sort kolom, filter frekuensi pakai, toggle
+  // tampilkan item yang sudah di-"sembunyikan" (lihat excludeFromRestock).
+  let _alertSortField  = 'stok';
+  let _alertSortDir    = 'asc';
+  let _alertMinUsage   = 0;
+  let _alertShowHidden = false;
+
+  function _alertSort(field) {
+    if (_alertSortField === field) _alertSortDir = _alertSortDir === 'asc' ? 'desc' : 'asc';
+    else { _alertSortField = field; _alertSortDir = field === 'nama' || field === 'vendor' ? 'asc' : 'desc'; }
+    renderAlert();
+  }
+
+  function _setAlertMinUsage(v) {
+    _alertMinUsage = parseFloat(v) || 0;
+    renderAlert();
+  }
+
+  function _toggleAlertShowHidden() {
+    _alertShowHidden = !_alertShowHidden;
+    renderAlert();
+  }
+
+  // Tandai item supaya tidak lagi muncul di Stok Menipis ("tidak semua
+  // barang ingin di pesan lagi") — disimpan di item itu sendiri (bukan
+  // localStorage) supaya keputusannya konsisten utk SEMUA user/device, sama
+  // seperti field item.aktif.
+  async function _toggleRestockHide(itemId) {
+    if (!Auth.can('inventory','edit')) return;
+    const idx = _items.findIndex(i => i.id === itemId);
+    if (idx < 0) return;
+    const item = _items[idx];
+    const prevVal = item.excludeFromRestock === true;
+    item.excludeFromRestock = !prevVal;
+    renderAlert(); // optimistic
+    try {
+      const saved = await DB.saveInventoryItem({...item});
+      _items[idx] = saved;
+    } catch (e) {
+      item.excludeFromRestock = prevVal; // revert on failure
+      Notify.error('Gagal menyimpan', e.message);
+      renderAlert();
+    }
+  }
+
   function renderAlert() {
     // Item TANPA stokMin (banyak di real data — gampang lupa diisi admin)
     // sebelumnya TIDAK PERNAH masuk daftar restock sama sekali, meski
@@ -2588,7 +2638,7 @@ const InventoryModule = (() => {
         _usage30ByItem[l.itemId] = (_usage30ByItem[l.itemId]||0) + (l.jumlah||0);
       }
     });
-    const low = _items.filter(i => {
+    const lowAll = _items.filter(i => {
       if (i.aktif === false) return false;
       const stok = i._stok || 0;
       const min  = i.stokMin || 0;
@@ -2596,7 +2646,39 @@ const InventoryModule = (() => {
       const avgDaily     = (_usage30ByItem[i.id]||0) / _alertDays;
       const reorderPoint = Math.ceil(avgDaily * 3);
       return stok <= reorderPoint;
-    }).sort((a,b) => (a._stok||0) - (b._stok||0));
+    });
+    const hiddenCount = lowAll.filter(i => i.excludeFromRestock === true).length;
+    // Hitung saran (avgDaily/vendor/harga) sekali per item SEBELUM sort,
+    // supaya kolom hasil-kalkulasi (Pakai/hari, Saran Qty, Vendor, Harga)
+    // juga bisa dipakai utk sorting header, bukan cuma utk ditampilkan.
+    let rows = (_alertShowHidden ? lowAll : lowAll.filter(i => i.excludeFromRestock !== true))
+      .filter(i => {
+        if (_alertMinUsage <= 0) return true;
+        const avgDaily = (_usage30ByItem[i.id]||0) / _alertDays;
+        return avgDaily >= _alertMinUsage;
+      })
+      .map(item => ({ item, s: _suggestRestock(item) }));
+
+    const _alertSortVal = ({item, s}) => {
+      switch (_alertSortField) {
+        case 'nama':     return (item.nama||'').toLowerCase();
+        case 'avgDaily': return s.avgDaily||0;
+        case 'saran':    return s.suggestedQty||0;
+        case 'vendor':   return (s.vendor||'').toLowerCase();
+        case 'harga':    return s.lastPrice||0;
+        case 'stok': default: return item._stok||0;
+      }
+    };
+    rows.sort((a,b) => {
+      const va = _alertSortVal(a), vb = _alertSortVal(b);
+      const cmp = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+      return _alertSortDir === 'asc' ? cmp : -cmp;
+    });
+
+    const sortIcon = (field) => _alertSortField === field ? (_alertSortDir === 'asc' ? ' ↑' : ' ↓') : ' ⇅';
+    const th = (field, label, title) => `<th class="${['stok','avgDaily','saran','harga'].includes(field)?'num':''}" ${title?`title="${Utils.esc(title)}"`:''}
+      style="cursor:pointer;user-select:none" onclick="InventoryModule._alertSort('${field}')">${label}${sortIcon(field)}</th>`;
+
     // Trigger background load kas history utk vendor/harga suggestion — TAPI
     // hanya re-render saat cache BARU pertama kali ter-load. Sebelumnya selalu
     // re-render → infinite loop karena _ensureKasCacheForAutoPO langsung return
@@ -2606,38 +2688,51 @@ const InventoryModule = (() => {
         if (_activeTab === 'alert' && _kasCacheForAutoPO) renderAlert();
       });
     }
-    document.getElementById('inv-tab-alert').innerHTML = low.length === 0 ? `
+    const canEdit = Auth.can('inventory','edit');
+    document.getElementById('inv-tab-alert').innerHTML = lowAll.length === 0 ? `
       ${UI.empty({iconKey:'check', title:'Semua stok aman', desc:'Tidak ada barang yang perlu restock', height:'40vh'})}` : `
       <div style="margin-bottom:12px;padding:10px 14px;background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:8px;display:flex;align-items:center;gap:8px">
         <span style="font-size:16px">✨</span>
         <div style="flex:1">
           <div style="font-size:12px;font-weight:700;color:var(--primary-h)">Saran Restock Otomatis</div>
-          <div style="font-size:11px;color:var(--text-3)">Berdasarkan rata-rata pemakaian 30 hari terakhir + history vendor dari kas kecil. Lead time default 3 hari.</div>
+          <div style="font-size:11px;color:var(--text-3)">Berdasarkan rata-rata pemakaian 30 hari terakhir + history vendor dari kas kecil. Lead time default 3 hari. Klik header kolom utk urutkan.</div>
         </div>
+      </div>
+      <div class="filter-bar" style="margin-bottom:10px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)">
+          Min. pakai/hari
+          <input type="number" min="0" step="0.1" value="${_alertMinUsage||''}" placeholder="0" style="width:70px"
+            class="form-control form-control-sm" onchange="InventoryModule._setAlertMinUsage(this.value)" title="Sembunyikan barang yang pemakaian hariannya di bawah angka ini">
+        </label>
+        ${hiddenCount > 0 ? `<button class="btn btn-ghost btn-sm" onclick="InventoryModule._toggleAlertShowHidden()">
+          ${_alertShowHidden ? '🙈 Sembunyikan yang di-hide ('+hiddenCount+')' : '👁 Tampilkan yang di-hide ('+hiddenCount+')'}
+        </button>` : ''}
+        <span class="text-muted text-small" style="margin-left:auto">${rows.length} dari ${lowAll.length} barang</span>
       </div>
       <div class="table-wrapper">
         <div class="table-scroll">
           <table class="table">
             <thead>
               <tr>
-                <th>#</th><th>Nama Barang</th>
-                <th class="num">Stok / Min</th>
-                <th class="num" title="Rata-rata pemakaian harian (KELUAR 30 hari terakhir)">Pakai/hari</th>
-                <th class="num" title="Reorder point: avg × lead_time + safety">Saran Qty</th>
-                <th title="Vendor yang biasa dipakai (terakhir dari kas kecil)">Vendor</th>
-                <th class="num" title="Harga terakhir dari kas kecil">Harga</th>
-                ${Auth.can('inventory','edit') ? '<th>Aksi</th>' : ''}
+                <th>#</th>
+                ${th('nama','Nama Barang')}
+                ${th('stok','Stok / Min')}
+                ${th('avgDaily','Pakai/hari','Rata-rata pemakaian harian (KELUAR 30 hari terakhir) — klik utk urutkan dari yang paling sering dipakai')}
+                ${th('saran','Saran Qty','Reorder point: avg × lead_time + safety')}
+                ${th('vendor','Vendor','Vendor yang biasa dipakai (terakhir dari kas kecil)')}
+                ${th('harga','Harga','Harga terakhir dari kas kecil')}
+                ${canEdit ? '<th>Aksi</th>' : ''}
               </tr>
             </thead>
             <tbody>
-              ${low.map((item,i) => {
+              ${rows.length ? rows.map(({item, s}, i) => {
                 const stok = item._stok || 0;
-                const s = _suggestRestock(item);
                 const estimasi = s.suggestedQty * (s.lastPrice||0);
+                const isHidden = item.excludeFromRestock === true;
                 return `
-                <tr style="${stok<=0?'background:rgba(239,68,68,.05)':''}">
+                <tr style="${isHidden?'opacity:.5':stok<=0?'background:rgba(239,68,68,.05)':''}">
                   <td class="text-muted">${i+1}</td>
-                  <td class="font-semibold">${Utils.esc(item.nama)}<div style="font-size:10px;color:var(--text-3);font-weight:400">${Utils.esc(item.kategori||'')}</div></td>
+                  <td class="font-semibold">${Utils.esc(item.nama)}${isHidden?' <span class="badge badge-neutral" style="font-size:9px">disembunyikan</span>':''}<div style="font-size:10px;color:var(--text-3);font-weight:400">${Utils.esc(item.kategori||'')}</div></td>
                   <td class="num" style="color:${stok<=0?'var(--danger)':'var(--warning)'};font-weight:700">
                     ${_fmtNum(stok)}${item.stokMin?'<span style="color:var(--text-3);font-weight:400"> / '+_fmtNum(item.stokMin)+'</span>':''}<div style="font-size:9px;color:var(--text-3);font-weight:400">${Utils.esc(item.satuan||'')}</div>
                   </td>
@@ -2645,14 +2740,17 @@ const InventoryModule = (() => {
                   <td class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--primary-h)">${_fmtNum(s.suggestedQty)} ${Utils.esc(item.satuan||'')}${s.reorderPoint?`<div style="font-size:9px;color:var(--text-3);font-weight:400">RP: ${_fmtNum(s.reorderPoint)}</div>`:''}</td>
                   <td style="font-size:11px;color:var(--text-2)">${s.vendor?Utils.esc(s.vendor):'<span style="color:var(--text-3);font-style:italic">—</span>'}${s.lastTgl?`<div style="font-size:9px;color:var(--text-3)">last: ${s.lastTgl}</div>`:''}</td>
                   <td class="num" style="font-family:var(--font-mono);font-size:11px">${_fmtRp(s.lastPrice)}${estimasi?`<div style="font-size:9px;color:var(--text-3)">est: ${_fmtRp(estimasi)}</div>`:''}</td>
-                  ${Auth.can('inventory','edit') ? `
-                    <td>
+                  ${canEdit ? `
+                    <td style="white-space:nowrap">
                       <button class="btn btn-sm btn-primary" onclick="InventoryModule.openTransaksiModal('${item.id}','MASUK')" title="Catat masuk barang dari pembelian">
                         Restock
                       </button>
+                      <button class="btn-icon" title="${isHidden?'Tampilkan lagi di Stok Menipis':'Jangan tampilkan barang ini lagi di Stok Menipis'}" onclick="InventoryModule._toggleRestockHide('${item.id}')">
+                        ${isHidden ? '👁' : '✕'}
+                      </button>
                     </td>` : ''}
                 </tr>`;
-              }).join('')}
+              }).join('') : `<tr><td colspan="${canEdit?7:6}" style="text-align:center;padding:24px;color:var(--text-3)">Tidak ada barang yang cocok dengan filter</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -4688,6 +4786,7 @@ const InventoryModule = (() => {
     setLogFilterNama, setLogFilterTgl, clearLogFilter, reArrangeInv,
     syncFormProduksi, _toggleSyncCheck, _confirmSync, _updateSyncTotals, _toggleSyncInfo,
     syncBelanjaPasar, _toggleBPSyncCheck, _confirmBPSync, deleteBPSync, _toggleBPSyncInfo,
+    _alertSort, _setAlertMinUsage, _toggleAlertShowHidden, _toggleRestockHide,
     get _invEditId() { return _invEditId; },
   };
 

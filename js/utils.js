@@ -491,7 +491,12 @@ const Utils = {
       }, 80);
     };
 
-    const isHelpTip = (t) => t && t.classList && t.classList.contains('help-tip');
+    // .help-tip class (ikon "i" kecil, lewat Utils.helpTip()) ATAU elemen apa pun
+    // yang punya data-tip langsung (mis. kartu/kustom di modul lain yang mau pakai
+    // popup custom ini TANPA ikut gaya visual badge bulat .help-tip) — keduanya
+    // dibagi 1 sistem posisi/anti-clip yang sama, beda dari title="" native browser
+    // yang tidak bisa dikontrol positioning/z-index-nya oleh CSS halaman.
+    const isHelpTip = (t) => t && ((t.classList && t.classList.contains('help-tip')) || (t.dataset && t.dataset.tip !== undefined));
 
     // Capture phase supaya event tetap kena walau parent stopPropagation
     document.addEventListener('mouseover', (e) => {
