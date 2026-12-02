@@ -582,7 +582,7 @@ const KasModule = (() => {
             </button>
           </div>
           <button id="kas-reset-btn" onclick="KasModule.resetFilter()" title="Reset semua filter" class="filter-reset-btn">↺</button>
-          <span class="text-muted text-small">${total} baris${_filter.search?` · "${_filter.search}"`:''}</span>
+          <span class="text-muted text-small">${total} baris${_filter.search?` · "${Utils.esc(_filter.search)}"`:''}</span>
         </div>
       </div>
 
@@ -591,7 +591,7 @@ const KasModule = (() => {
         <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface);border:1px solid var(--primary);border-radius:var(--r-lg);box-shadow:0 4px 16px rgba(0,0,0,.08)">
           <svg viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" width="16" height="16" style="flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="kas-search-input" class="form-control"
-            value="${_filter.search||''}"
+            value="${Utils.esc(_filter.search||'')}"
             placeholder="Cari nama / vendor / penerima... (tekan Enter)"
             enterkeyhint="search"
             style="flex:1;border:none;background:transparent;outline:none;font-size:13px;padding:4px 0;box-shadow:none"
@@ -708,7 +708,7 @@ const KasModule = (() => {
     const rowColorClass = isBP ? 'ks-row-bp' : r.type==='Kas' ? 'ks-row-kas' : r.status==='DONE' ? 'ks-row-done' : r.status==='TBC' ? 'ks-row-tbc' : '';
     const ksOnDbl = !_kasLocked.has(r.id) ? `KasModule.startEdit('${r.id}',event.target.closest('td')?.dataset?.field)` : '';
     const _le = _lastEditMap[r.id];
-    const _leTip = _le ? `Terakhir diedit: ${_le.by} · ${Utils.timeAgo(_le.at)}` : '';
+    const _leTip = _le ? `Terakhir diedit: ${Utils.esc(_le.by)} · ${Utils.timeAgo(_le.at)}` : '';
     return `<tr class="ks-view ${rowColorClass}" id="ks-row-${r.id}" data-id="${r.id}" ${_leTip ? `title="${_leTip}"` : ''} style="${_kasLocked.has(r.id)?'opacity:.75':''};cursor:pointer" ondblclick="${ksOnDbl}">
       <td style="width:28px">
         <div class="ks-cell" style="justify-content:center;font-size:11px;color:var(--text-3)">
@@ -716,14 +716,14 @@ const KasModule = (() => {
         </div>
       </td>
       <td data-field="ks-tgl-${r.id}" style="white-space:nowrap"><div class="ks-cell">${r.tgl ? r.tgl.split('-').reverse().join('-') : ''}</div></td>
-      <td data-field="ks-nama-${r.id}" class="ks-nama-cell" ${r.nama?`title="${(r.nama||'').replace(/"/g,'&quot;')}${r.penerima?' → '+r.penerima:''}${r.bpDestCode?' ['+r.bpDestCode+']':''}"`:''}><div class="ks-nama-scroll"><span>${r.nama||''}</span>${isBP?_bpBadge(r):''}${canEdit?_renderAnggaranBadge(r):''}</div></td>
+      <td data-field="ks-nama-${r.id}" class="ks-nama-cell" ${r.nama?`title="${Utils.esc(r.nama||'')}${r.penerima?' → '+Utils.esc(r.penerima):''}${r.bpDestCode?' ['+Utils.esc(r.bpDestCode)+']':''}"`:''}><div class="ks-nama-scroll"><span>${Utils.esc(r.nama||'')}</span>${isBP?_bpBadge(r):''}${canEdit?_renderAnggaranBadge(r):''}</div></td>
       <td data-field="ks-type-${r.id}"><div class="ks-cell"><span class="badge badge-neutral" style="font-size:10px">${r.type||''}</span></div></td>
-      <td data-field="ks-vendor-${r.id}"><div class="ks-cell" ${r.vendor?`title="${(r.vendor||'').replace(/"/g,'&quot;')}"`:''}>${r.vendor||''}</div></td>
+      <td data-field="ks-vendor-${r.id}"><div class="ks-cell" ${r.vendor?`title="${Utils.esc(r.vendor||'')}"`:''}>${Utils.esc(r.vendor||'')}</div></td>
       <td data-field="ks-qty-${r.id}" class="ks-num"><div class="ks-cell">${(r.qty||0)%1===0?(r.qty||0):parseFloat((r.qty||0).toFixed(2))}</div></td>
       <td data-field="ks-sat-${r.id}"><div class="ks-cell">${r.satuan||''}</div></td>
       <td data-field="ks-harga-${r.id}" class="ks-num"><div class="ks-cell">${Utils.formatRupiah(r.hargaSatuan||0)}</div></td>
       <td data-field="ks-jumlah-${r.id}" class="ks-num"><div class="ks-cell"><strong>${Utils.formatRupiah(r.jumlah||0)}</strong></div></td>
-      <td data-field="ks-penerima-${r.id}"><div class="ks-cell" ${r.penerima?`title="${(r.penerima||'').replace(/"/g,'&quot;')}"`:''}>${r.penerima||''}</div></td>
+      <td data-field="ks-penerima-${r.id}"><div class="ks-cell" ${r.penerima?`title="${Utils.esc(r.penerima||'')}"`:''}>${Utils.esc(r.penerima||'')}</div></td>
       <td data-field="ks-status-${r.id}"><div class="ks-cell"><span class="badge ${sc}" style="font-size:10px">${r.status||''}</span></div></td>
       ${canEdit?`<td>
         <div style='display:flex;gap:2px;align-items:center'>
@@ -1531,7 +1531,7 @@ const KasModule = (() => {
     if (!deleted) return;
     const ok = await Modal.confirm({
       title: 'Hapus Transaksi',
-      message: `<p>Hapus "<strong>${deleted.nama||'-'}</strong>" — ${Utils.formatRupiah(deleted.jumlah||0)}?</p>`,
+      message: `<p>Hapus "<strong>${Utils.esc(deleted.nama||'-')}</strong>" — ${Utils.formatRupiah(deleted.jumlah||0)}?</p>`,
       confirmText: 'Hapus', confirmClass: 'btn-danger', cancelText: 'Batal'
     });
     if (!ok) return;
@@ -1891,8 +1891,14 @@ const KasModule = (() => {
   function exportCSV() {
     const data=_applyFilter(_kas).sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||''));
     const hdr=['Tanggal','Nama','Type','Vendor','Qty','Satuan','Harga/Sat','Total','Penerima','Status','Bulan'];
-    const rows=data.map(r=>[r.tgl,r.nama,r.type,r.vendor,r.qty,r.satuan,r.hargaSatuan,r.jumlah,r.penerima,r.status,r.bulan]
-      .map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(','));
+    // Cegah CSV/formula injection — Excel/Sheets menjalankan cell yang diawali
+    // =/+/-/@ sebagai formula. Prefix dgn apostrof HANYA utk kolom teks bebas
+    // (nama/vendor/satuan/penerima) — jangan sentuh kolom angka (qty/harga/
+    // total bisa legitimately negatif utk entri koreksi).
+    const q = v => `"${String(v==null?'':v).replace(/"/g,'""')}"`;
+    const qText = v => { let s=String(v==null?'':v); if(/^[=+\-@]/.test(s)) s="'"+s; return q(s); };
+    const rows=data.map(r=>[q(r.tgl), qText(r.nama), q(r.type), qText(r.vendor), q(r.qty), qText(r.satuan), q(r.hargaSatuan), q(r.jumlah), qText(r.penerima), q(r.status), q(r.bulan)]
+      .join(','));
     const a=Object.assign(document.createElement('a'),{
       href:URL.createObjectURL(new Blob([[hdr.join(','),...rows].join('\n')],{type:'text/csv;charset=utf-8;'})),
       download:`kas-kecil-${new Date().toISOString().split('T')[0]}.csv`
@@ -2073,8 +2079,8 @@ const KasModule = (() => {
             <tbody>${kasMasuk.sort((a,b)=>(a.tgl||'').localeCompare(b.tgl||'')).map((r,i) => `
               <tr style="background:${i%2?'var(--surface2)':'var(--surface)'}">
                 <td style="padding:7px 12px;color:var(--text-2)">${r.tgl?r.tgl.split('-').reverse().join('-'):'-'}</td>
-                <td style="padding:7px 12px;font-weight:500">${r.nama||'-'}</td>
-                <td style="padding:7px 12px;color:var(--text-3)">${r.vendor||'-'}</td>
+                <td style="padding:7px 12px;font-weight:500">${Utils.esc(r.nama||'-')}</td>
+                <td style="padding:7px 12px;color:var(--text-3)">${Utils.esc(r.vendor||'-')}</td>
                 <td style="padding:7px 12px;text-align:right;font-family:var(--font-mono);font-weight:600;color:var(--success)">${Utils.formatRupiah(r.jumlah||0)}</td>
               </tr>`).join('')}</tbody>
           </table>
@@ -2125,12 +2131,12 @@ const KasModule = (() => {
                       <tr style="${i%2===0?'background:var(--surface)':'background:var(--surface2)'}${r.status==='DONE'?';opacity:.75':''}">
                         <td style="padding:7px 12px;color:var(--text-2);white-space:nowrap">${r.tgl?r.tgl.split('-').reverse().join('-'):'-'}</td>
                         <td style="padding:7px 12px">
-                          <div style="font-weight:500;color:var(--text)">${r.nama||'-'}</div>
-                          ${r.penerima?`<div style="font-size:10px;color:var(--text-3)">→ ${r.penerima}</div>`:''}
+                          <div style="font-weight:500;color:var(--text)">${Utils.esc(r.nama||'-')}</div>
+                          ${r.penerima?`<div style="font-size:10px;color:var(--text-3)">→ ${Utils.esc(r.penerima)}</div>`:''}
                         </td>
                         <td style="padding:7px 12px"><span style="font-size:10px;padding:2px 6px;border-radius:3px;background:var(--surface2);color:var(--text-2);font-weight:500">${r.type||'-'}</span></td>
-                        <td style="padding:7px 12px;color:var(--text-3)">${r.vendor||'-'}</td>
-                        <td style="padding:7px 12px;text-align:right;font-family:var(--font-mono);color:var(--text-2)">${r.qty||1} ${r.satuan||''}</td>
+                        <td style="padding:7px 12px;color:var(--text-3)">${Utils.esc(r.vendor||'-')}</td>
+                        <td style="padding:7px 12px;text-align:right;font-family:var(--font-mono);color:var(--text-2)">${r.qty||1} ${Utils.esc(r.satuan||'')}</td>
                         <td style="padding:7px 12px;text-align:right;font-family:var(--font-mono);color:var(--text-3)">${Utils.formatRupiah(r.hargaSatuan||0)}</td>
                         <td style="padding:7px 12px;text-align:right;font-family:var(--font-mono);font-weight:600;color:var(--text)">${Utils.formatRupiah(r.jumlah||0)}</td>
                         <td style="padding:7px 12px;text-align:center">
@@ -2341,7 +2347,7 @@ const KasModule = (() => {
         findings.push({
           severity:'high', icon:'⚠️',
           title:`Transaksi outlier di ${type}`,
-          desc:`"${r.nama||'-'}" pada ${(r.tgl||'').split('-').reverse().join('-')} senilai ${fR(r.jumlah||0)} — jauh di atas rata-rata kategori ${fR(Math.round(mean))} (${((r.jumlah/mean-1)*100).toFixed(0)}% lebih tinggi)`,
+          desc:`"${Utils.esc(r.nama||'-')}" pada ${(r.tgl||'').split('-').reverse().join('-')} senilai ${fR(r.jumlah||0)} — jauh di atas rata-rata kategori ${fR(Math.round(mean))} (${((r.jumlah/mean-1)*100).toFixed(0)}% lebih tinggi)`,
           amount: r.jumlah||0,
           ids: [r.id],
           search: r.nama||'',
@@ -2361,7 +2367,7 @@ const KasModule = (() => {
       findings.push({
         severity:'medium', icon:'🔁',
         title:`Kemungkinan duplikat (${dupes.length}x)`,
-        desc:`"${r.nama||'-'}" — ${(r.tgl||'').split('-').reverse().join('-')} — ${fR(r.jumlah||0)} × ${dupes.length} kali, vendor "${r.vendor||'-'}". Total: ${fR((r.jumlah||0)*dupes.length)}`,
+        desc:`"${Utils.esc(r.nama||'-')}" — ${(r.tgl||'').split('-').reverse().join('-')} — ${fR(r.jumlah||0)} × ${dupes.length} kali, vendor "${Utils.esc(r.vendor||'-')}". Total: ${fR((r.jumlah||0)*dupes.length)}`,
         amount: (r.jumlah||0)*dupes.length,
         ids: dupes.map(d=>d.id),
         search: r.nama||'',
@@ -2387,7 +2393,7 @@ const KasModule = (() => {
         findings.push({
           severity:'medium', icon:'💰',
           title:`Harga satuan tidak wajar`,
-          desc:`"${expensiveItem?.nama||nama}" pada ${(expensiveItem?.tgl||'').split('-').reverse().join('-')} — harga ${fR(maxPrice)}/${expensiveItem?.satuan||'unit'}, rata-rata biasanya ${fR(Math.round(avg))}/${expensiveItem?.satuan||'unit'} (${((maxPrice/avg-1)*100).toFixed(0)}% lebih mahal)`,
+          desc:`"${Utils.esc(expensiveItem?.nama||nama)}" pada ${(expensiveItem?.tgl||'').split('-').reverse().join('-')} — harga ${fR(maxPrice)}/${Utils.esc(expensiveItem?.satuan||'unit')}, rata-rata biasanya ${fR(Math.round(avg))}/${Utils.esc(expensiveItem?.satuan||'unit')} (${((maxPrice/avg-1)*100).toFixed(0)}% lebih mahal)`,
           amount: maxPrice,
           ids: [expensiveItem?.id].filter(Boolean),
           search: expensiveItem?.nama||nama,
@@ -2417,7 +2423,7 @@ const KasModule = (() => {
       findings.push({
         severity:'low', icon:'🔢',
         title:`${roundTx.length} transaksi bernilai bulat`,
-        desc:`Ditemukan ${roundTx.length} transaksi dengan nilai kelipatan Rp 100.000 (≥ Rp 500.000). Contoh: ${roundTx.slice(0,3).map(r=>`"${r.nama||'-'}" ${fR(r.jumlah||0)}`).join(', ')}. Nilai bulat bisa mengindikasikan estimasi, bukan nilai aktual.`,
+        desc:`Ditemukan ${roundTx.length} transaksi dengan nilai kelipatan Rp 100.000 (≥ Rp 500.000). Contoh: ${roundTx.slice(0,3).map(r=>`"${Utils.esc(r.nama||'-')}" ${fR(r.jumlah||0)}`).join(', ')}. Nilai bulat bisa mengindikasikan estimasi, bukan nilai aktual.`,
         amount: roundTx.reduce((s,r)=>s+(r.jumlah||0),0),
         ids: roundTx.map(r=>r.id),
       });
@@ -2429,7 +2435,7 @@ const KasModule = (() => {
         findings.push({
           severity:'medium', icon:'📅',
           title:`Lonjakan pengeluaran pada ${d.split('-').reverse().join('-')}`,
-          desc:`Total ${fR(v.total)} dalam ${v.count} transaksi — ${((v.total/avgDaily-1)*100).toFixed(0)}% di atas rata-rata harian (${fR(avgDaily)}). Item terbesar: ${v.items.sort((a,b)=>(b.jumlah||0)-(a.jumlah||0)).slice(0,3).map(r=>`"${r.nama||'-'}" ${fR(r.jumlah||0)}`).join(', ')}.`,
+          desc:`Total ${fR(v.total)} dalam ${v.count} transaksi — ${((v.total/avgDaily-1)*100).toFixed(0)}% di atas rata-rata harian (${fR(avgDaily)}). Item terbesar: ${v.items.sort((a,b)=>(b.jumlah||0)-(a.jumlah||0)).slice(0,3).map(r=>`"${Utils.esc(r.nama||'-')}" ${fR(r.jumlah||0)}`).join(', ')}.`,
           amount: v.total,
           ids: v.items.map(r=>r.id),
           dateFrom: d, dateTo: d,
@@ -2471,10 +2477,10 @@ const KasModule = (() => {
           <tbody>${relatedRows.slice(0,20).map(r => `<tr style="border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s" onclick="KasModule.goToAnomaly(${idx},'${r.id}')"
             onmouseover="this.style.background='rgba(99,102,241,.08)'" onmouseout="this.style.background=''">
             <td style="padding:4px 6px;white-space:nowrap">${(r.tgl||'').split('-').reverse().join('-')}</td>
-            <td style="padding:4px 6px;font-weight:500">${r.nama||'-'}</td>
+            <td style="padding:4px 6px;font-weight:500">${Utils.esc(r.nama||'-')}</td>
             <td style="padding:4px 6px;color:var(--text-3)">${r.type||'-'}</td>
-            <td style="padding:4px 6px;color:var(--text-3)">${r.vendor||'-'}</td>
-            <td style="padding:4px 6px;text-align:right;font-family:var(--font-mono)">${r.qty||'-'} ${r.satuan||''}</td>
+            <td style="padding:4px 6px;color:var(--text-3)">${Utils.esc(r.vendor||'-')}</td>
+            <td style="padding:4px 6px;text-align:right;font-family:var(--font-mono)">${r.qty||'-'} ${Utils.esc(r.satuan||'')}</td>
             <td style="padding:4px 6px;text-align:right;font-family:var(--font-mono)">${fR(r.hargaSatuan||0)}</td>
             <td style="padding:4px 6px;text-align:right;font-family:var(--font-mono);font-weight:600">${fR(r.jumlah||0)}</td>
           </tr>`).join('')}
@@ -2527,9 +2533,9 @@ const KasModule = (() => {
           return `<tr style="border-bottom:1px solid var(--border)">
             <td style="padding:5px 0;color:var(--text-3)">${i+1}</td>
             <td style="padding:5px 0;white-space:nowrap">${(r.tgl||'').split('-').reverse().join('-')}</td>
-            <td style="padding:5px 0;font-weight:500">${r.nama||'-'}</td>
+            <td style="padding:5px 0;font-weight:500">${Utils.esc(r.nama||'-')}</td>
             <td style="padding:5px 0;color:var(--text-3)">${r.type||'-'}</td>
-            <td style="padding:5px 0;color:var(--text-3)">${r.vendor||'-'}</td>
+            <td style="padding:5px 0;color:var(--text-3)">${Utils.esc(r.vendor||'-')}</td>
             <td style="padding:5px 0;text-align:right;font-family:var(--font-mono);font-weight:600">${fR(r.jumlah||0)}</td>
             <td style="padding:5px 0;text-align:right;color:var(--text-3)">${pct}%</td>
           </tr>`;
@@ -3401,7 +3407,7 @@ const KasModule = (() => {
                     </div>`
                   : `<span style="font-weight:600">${Utils.esc(it.item)}</span>`}</td>
                 <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);color:var(--text-3)">${it.estQty||'-'}</td>
-                <td style="padding:8px 6px;color:var(--text-3)">${it.satuan}</td>
+                <td style="padding:8px 6px;color:var(--text-3)">${Utils.esc(it.satuan||'')}</td>
                 <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);color:var(--text-3)">${estH?rp(estH):'-'}</td>
                 <td style="padding:5px 4px;text-align:right">${(isConfirmed || confirmedDests.includes(key))
                   ? `<span style="font-family:var(--font-mono);font-weight:600;color:${c.text}">${it.aktQty}</span>`
@@ -3638,7 +3644,8 @@ const KasModule = (() => {
   async function _bpDeleteItem(docId, idx) {
     const doc = _bpDocs.find(d => d.id === docId); if (!doc) return;
     const it = doc.kasItems?.[idx]; if (!it) return;
-    if (!confirm(`Hapus item "${it.item}"?`)) return;
+    const ok = await Modal.confirm({ title: 'Hapus Item?', message: `Hapus item "<strong>${Utils.esc(it.item||'')}</strong>"?`, confirmText: 'Hapus', confirmClass: 'btn-danger', danger: true });
+    if (!ok) return;
     doc.kasItems.splice(idx, 1);
     try {
       await DB.saveBelanjaPasar(doc);
@@ -3956,7 +3963,7 @@ const KasModule = (() => {
     const linkedKas = _kas.filter(r => r.bpDocId === docId);
     const ok = await Modal.confirm({
       title: 'Hapus Belanja Pasar dari Kas',
-      message: `<p>Hapus <strong>🛒 ${doc.periode||'-'}</strong> dari kas kecil?</p>
+      message: `<p>Hapus <strong>🛒 ${Utils.esc(doc.periode||'-')}</strong> dari kas kecil?</p>
         ${linkedKas.length ? `<p style="margin-top:8px;color:#ef4444;font-weight:600">⚠ ${linkedKas.length} baris transaksi kas terkait juga akan dihapus.</p>` : ''}
         <p style="margin-top:8px">Card akan hilang dari kas. Form belanja pasar dikembalikan ke status draft di PO.</p>`,
       danger: true, confirmText: 'Hapus dari Kas',
