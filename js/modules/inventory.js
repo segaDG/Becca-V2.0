@@ -26,6 +26,9 @@ const InventoryModule = (() => {
   let _opnamePeriod = new Date().toISOString().slice(0,7); // period filter for opname
   let _opnameSearch = ''; // live search query on opname table
   let _opnameDraft  = {}; // itemId → value (string, as typed) — live draft state
+  let _opnameAutoMatched = {}; // itemId → true kalau draft diisi via "✓ Sesuai" (bukan diketik manual)
+  let _opnameSortField = null; // null = default (kategori lalu nama)
+  let _opnameSortDir   = 'asc';
   let _opnameTgl    = new Date().toISOString().slice(0,10);  // tanggal opname
   let _opnameSaveTimer = null;
   let _opnameSyncTimer = null;
@@ -41,7 +44,7 @@ const InventoryModule = (() => {
 
   // Save draft to Supabase (debounced 800ms) + immediate localStorage backup
   function _saveOpnameDraft() {
-    try { localStorage.setItem(_OP_DRAFT_LS_KEY, JSON.stringify({ period:_opnamePeriod, tgl:_opnameTgl, draft:_opnameDraft })); } catch {}
+    try { localStorage.setItem(_OP_DRAFT_LS_KEY, JSON.stringify({ period:_opnamePeriod, tgl:_opnameTgl, draft:_opnameDraft, autoMatched:_opnameAutoMatched })); } catch {}
     _opnameDraftRev++;
     if (_opnameSaveTimer) clearTimeout(_opnameSaveTimer);
     _opnameSaveTimer = setTimeout(async () => {
@@ -52,6 +55,7 @@ const InventoryModule = (() => {
           period: _opnamePeriod,
           tgl: _opnameTgl,
           draft: _opnameDraft,
+          autoMatched: _opnameAutoMatched,
           updatedAt: new Date().toISOString(),
           updatedBy: Auth.currentUser()?.id || '',
         };
@@ -68,6 +72,7 @@ const InventoryModule = (() => {
       const dbDraft = cfg._opnameDraft;
       if (dbDraft && dbDraft.period === _opnamePeriod) {
         _opnameDraft = dbDraft.draft || {};
+        _opnameAutoMatched = dbDraft.autoMatched || {};
         if (dbDraft.tgl) _opnameTgl = dbDraft.tgl;
         return;
       }
@@ -79,6 +84,7 @@ const InventoryModule = (() => {
       const data = JSON.parse(raw);
       if (data.period === _opnamePeriod) {
         _opnameDraft = data.draft || {};
+        _opnameAutoMatched = data.autoMatched || {};
         if (data.tgl) _opnameTgl = data.tgl;
       }
     } catch {}
@@ -112,6 +118,7 @@ const InventoryModule = (() => {
       const focusedItemId = focusedEl?.id?.startsWith('op-in-') ? focusedEl.id.replace('op-in-','') : null;
       const focusedVal = focusedEl?.value;
       _opnameDraft = dbDraft.draft || {};
+      _opnameAutoMatched = dbDraft.autoMatched || {};
       if (focusedItemId && focusedVal !== undefined) _opnameDraft[focusedItemId] = focusedVal;
       renderOpnameTab();
       // Restore focus
@@ -2830,18 +2837,65 @@ const InventoryModule = (() => {
 
 
   /* ===================== STOK OPNAME TAB ===================== */
-  function renderOpnameTab() {
-    // Filter: exclude non-aktif, show if stok > 0 OR has transactions in selected period
-    const periodItems = _items.filter(item => {
+  // Filter: exclude non-aktif, show if stok > 0 OR has transactions in selected period.
+  // Dipakai BERSAMA oleh renderOpnameTab() dan _markAllRemainingMatch() supaya kedua
+  // tempat selalu melihat daftar barang yang SAMA PERSIS (hindari drift spt bug
+  // renderData/_renderDataTable yang pernah ditemukan di employee.js).
+  function _getOpnamePeriodItems() {
+    return _items.filter(item => {
       if (item.aktif === false) return false;
       if ((item._stok || 0) > 0) return true;
       return _logs.some(l => String(l.itemId) === String(item.id) && (l.tgl||'').startsWith(_opnamePeriod));
-    }).sort((a,b) => {
-      const k = (a.kategori||'').localeCompare(b.kategori||'');
-      return k || (a.nama||'').localeCompare(b.nama||'');
     });
+  }
+
+  function _opnameSort(field) {
+    if (_opnameSortField === field) _opnameSortDir = _opnameSortDir === 'asc' ? 'desc' : 'asc';
+    else { _opnameSortField = field; _opnameSortDir = 'asc'; }
+    renderOpnameTab();
+  }
+
+  function renderOpnameTab() {
+    let periodItems = _getOpnamePeriodItems();
+    if (!_opnameSortField) {
+      // Default: kategori lalu nama (perilaku asli, dipakai saat belum ada
+      // kolom yang diklik utk sort).
+      periodItems.sort((a,b) => {
+        const k = (a.kategori||'').localeCompare(b.kategori||'');
+        return k || (a.nama||'').localeCompare(b.nama||'');
+      });
+    } else {
+      const valOf = (item) => {
+        const draftVal = _opnameDraft[item.id];
+        const hasDraft = draftVal !== undefined && draftVal !== '';
+        switch (_opnameSortField) {
+          case 'nama':     return (item.nama||'').toLowerCase();
+          case 'kategori': return (item.kategori||'').toLowerCase();
+          case 'satuan':   return (item.satuan||'').toLowerCase();
+          case 'stok':     return item._stok || 0;
+          case 'jumlah':   return hasDraft ? parseFloat(draftVal)||0 : null;
+          case 'selisih':  return hasDraft ? (parseFloat(draftVal)||0) - (item._stok||0) : null;
+          default:         return 0;
+        }
+      };
+      periodItems.sort((a,b) => {
+        const va = valOf(a), vb = valOf(b);
+        // Baris yang belum diisi (null) SELALU di bawah, apa pun arah sort —
+        // supaya barang yang sudah terisi (yang relevan utk dibandingkan)
+        // selalu mengelompok rapi di atas.
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        const cmp = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+        return _opnameSortDir === 'asc' ? cmp : -cmp;
+      });
+    }
+
+    const sortIcon = (field) => _opnameSortField === field ? (_opnameSortDir === 'asc' ? ' ↑' : ' ↓') : ' ⇅';
+    const th = (field, label, extraStyle) => `<th class="${['stok','jumlah','selisih'].includes(field)?'num':''}" style="cursor:pointer;user-select:none${extraStyle?';'+extraStyle:''}" onclick="InventoryModule._opnameSort('${field}')">${label}${sortIcon(field)}</th>`;
 
     const filledCount = periodItems.filter(it => _opnameDraft[it.id] !== undefined && _opnameDraft[it.id] !== '').length;
+    const unfilledCount = periodItems.length - filledCount;
     const recentLogs  = [..._opnameLogs].filter(l=>(l.tgl||'').startsWith(_opnamePeriod)).sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||''));
 
     document.getElementById('inv-tab-opname').innerHTML = `
@@ -2865,6 +2919,10 @@ const InventoryModule = (() => {
               style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font-size:12px">
           </div>
           <button class="btn btn-ghost btn-sm" onclick="InventoryModule.exportOpnameCSV()">Export CSV</button>
+          ${unfilledCount > 0 && Auth.can('inventory','edit') ? `
+            <button class="btn btn-ghost btn-sm" onclick="InventoryModule._markAllRemainingMatch()" title="Tandai semua barang yang BELUM diisi sebagai sesuai Stok Sistem — pakai hanya kalau sudah benar2 dicek fisik">
+              ✓ Tandai Sisanya Sesuai (${unfilledCount})
+            </button>` : ''}
           ${filledCount > 0 && Auth.can('inventory','edit') ? `
             <button class="btn btn-ghost btn-sm" onclick="InventoryModule._resetOpnameDraft()">Reset Draft</button>
             <button class="btn btn-primary" onclick="InventoryModule._submitOpnameBulk()">
@@ -2898,12 +2956,12 @@ const InventoryModule = (() => {
             <thead>
               <tr style="position:sticky;top:0;z-index:1">
                 <th style="width:28px">#</th>
-                <th>Nama Barang</th>
-                <th>Kategori</th>
-                <th style="width:52px">Sat.</th>
-                <th class="num" style="color:#6366f1;width:90px">Stok Sistem</th>
-                <th class="num" style="color:#f59e0b;width:130px">Jumlah Fisik</th>
-                <th class="num" style="width:110px">Selisih</th>
+                ${th('nama','Nama Barang')}
+                ${th('kategori','Kategori')}
+                ${th('satuan','Sat.','width:52px')}
+                ${th('stok','Stok Sistem','color:#6366f1;width:90px')}
+                ${th('jumlah','Jumlah Fisik','color:#f59e0b;width:150px')}
+                ${th('selisih','Selisih','width:110px')}
               </tr>
             </thead>
             <tbody>
@@ -2915,32 +2973,39 @@ const InventoryModule = (() => {
                     const stokSis  = item._stok || 0;
                     const draftVal = _opnameDraft[item.id];
                     const hasDraft = draftVal !== undefined && draftVal !== '';
+                    const isAutoMatched = hasDraft && _opnameAutoMatched[item.id] === true;
                     const jumlah   = hasDraft ? parseFloat(draftVal) || 0 : null;
                     const selisih  = jumlah !== null ? jumlah - stokSis : null;
                     const sc       = selisih===null?'var(--text-3)':selisih===0?'var(--text-2)':selisih>0?'#10b981':'#ef4444';
+                    const satuanJs = (item.satuan||'').replace(/'/g,"\\'").replace(/"/g,'&quot;');
                     return `
-                      <tr id="op-row-${item.id}" style="${hasDraft?'background:rgba(99,102,241,.05)':''}">
+                      <tr id="op-row-${item.id}" style="${isAutoMatched?'background:rgba(16,185,129,.06)':hasDraft?'background:rgba(99,102,241,.05)':''}">
                         <td class="text-muted text-small">${i+1}</td>
                         <td class="font-semibold">${Utils.esc(item.nama)}</td>
-                        <td><span class="badge badge-neutral">${item.kategori||'-'}</span></td>
-                        <td class="text-muted text-small">${item.satuan||''}</td>
+                        <td><span class="badge badge-neutral">${Utils.esc(item.kategori||'-')}</span></td>
+                        <td class="text-muted text-small">${Utils.esc(item.satuan||'')}</td>
                         <td class="num" style="color:#6366f1;font-family:var(--font-mono)">${+stokSis.toFixed(2)}</td>
                         <td class="num">
-                          <input type="number" min="0" step="1"
-                            id="op-in-${item.id}"
-                            data-op-row="${i}"
-                            value="${hasDraft?draftVal:''}"
-                            placeholder="${+stokSis.toFixed(2)}"
-                            oninput="InventoryModule._onOpnameInput('${item.id}',${stokSis},'${item.satuan||''}')"
-                            onkeydown="InventoryModule._onOpnameKey(event,${i})"
-                            style="width:108px;padding:4px 7px;border:1px solid ${hasDraft?'#6366f1':'var(--border)'};
-                              border-radius:5px;background:var(--surface);color:var(--text);font-size:12px;
-                              text-align:right;font-family:var(--font-mono);outline:none;box-sizing:border-box">
+                          <div style="display:flex;align-items:center;gap:4px;justify-content:flex-end">
+                            <input type="text" inputmode="decimal"
+                              id="op-in-${item.id}"
+                              data-op-row="${i}"
+                              value="${Utils.esc(hasDraft?draftVal:'')}"
+                              placeholder="${+stokSis.toFixed(2)}"
+                              oninput="InventoryModule._onOpnameInput('${item.id}',${stokSis},'${satuanJs}')"
+                              onkeydown="InventoryModule._onOpnameKey(event,${i})"
+                              style="width:80px;padding:4px 7px;border:1px solid ${isAutoMatched?'#10b981':hasDraft?'#6366f1':'var(--border)'};
+                                border-radius:5px;background:var(--surface);color:var(--text);font-size:12px;
+                                text-align:right;font-family:var(--font-mono);outline:none;box-sizing:border-box">
+                            ${Auth.can('inventory','edit') ? `<button class="btn-icon" title="Tandai sesuai Stok Sistem (${+stokSis.toFixed(2)} ${Utils.esc(item.satuan||'')})"
+                              onclick="InventoryModule._markOpnameMatch('${item.id}')" style="flex-shrink:0;width:22px;height:22px">✓</button>` : ''}
+                          </div>
+                          ${isAutoMatched ? `<div id="op-tag-${item.id}" style="font-size:9px;color:#10b981;text-align:right;margin-top:2px">disamakan otomatis</div>` : `<div id="op-tag-${item.id}" style="display:none"></div>`}
                         </td>
                         <td class="num">
                           <span id="op-sel-${item.id}"
                             style="font-family:var(--font-mono);font-weight:600;font-size:12px;color:${sc}">
-                            ${selisih===null?'—':(selisih>=0?'+':'')+selisih.toFixed(2)+' '+(item.satuan||'')}
+                            ${selisih===null?'—':(selisih>=0?'+':'')+selisih.toFixed(2)+' '+Utils.esc(item.satuan||'')}
                           </span>
                         </td>
                       </tr>`;
@@ -3461,11 +3526,20 @@ const InventoryModule = (() => {
     if (!inp) return;
     const val = inp.value;
     _opnameDraft[itemId] = val;
+    // Baris yang tadinya "disamakan otomatis" (lewat tombol ✓ Sesuai) tapi
+    // sekarang user ketik ulang nilai BEDA dari stok sistem — ini bukan lagi
+    // auto-match, anggap sebagai hitungan manual (sembunyikan tag-nya).
+    if (_opnameAutoMatched[itemId] && Utils.parseNum(val) !== stokSistem) {
+      delete _opnameAutoMatched[itemId];
+      const tagEl = document.getElementById('op-tag-' + itemId);
+      if (tagEl) tagEl.style.display = 'none';
+    }
     _saveOpnameDraft();
-    inp.style.borderColor = val !== '' ? '#6366f1' : 'var(--border)';
+    const stillAutoMatched = _opnameAutoMatched[itemId] === true;
+    inp.style.borderColor = stillAutoMatched ? '#10b981' : val !== '' ? '#6366f1' : 'var(--border)';
     // Update row highlight
     const row = document.getElementById('op-row-' + itemId);
-    if (row) row.style.background = val !== '' ? 'rgba(99,102,241,.05)' : '';
+    if (row) row.style.background = stillAutoMatched ? 'rgba(16,185,129,.06)' : val !== '' ? 'rgba(99,102,241,.05)' : '';
     // Update selisih cell instantly — no re-render needed
     const selEl = document.getElementById('op-sel-' + itemId);
     if (selEl) {
@@ -3473,7 +3547,7 @@ const InventoryModule = (() => {
         selEl.textContent = '—';
         selEl.style.color = 'var(--text-3)';
       } else {
-        const jumlah  = parseFloat(val) || 0;
+        const jumlah  = Utils.parseNum(val) || 0;
         const selisih = jumlah - stokSistem;
         selEl.textContent = (selisih >= 0 ? '+' : '') + selisih.toFixed(2) + ' ' + satuan;
         selEl.style.color = selisih === 0 ? 'var(--text-2)' : selisih > 0 ? '#10b981' : '#ef4444';
@@ -3485,6 +3559,45 @@ const InventoryModule = (() => {
       el.textContent = filled > 0 ? `💾 Simpan ${filled} Item` : '';
       el.style.display = filled > 0 ? '' : 'none';
     });
+  }
+
+  // Isi langsung Jumlah Fisik = Stok Sistem utk 1 barang ("✓ Sesuai") —
+  // ditandai excludeFromRestock-style flag _opnameAutoMatched supaya reviewer
+  // tetap bisa bedakan mana yang benar2 dihitung fisik vs disamakan sekali
+  // klik. Pakai full re-render (bukan DOM-patch spt _onOpnameInput) karena ini
+  // aksi klik tombol yang jarang terjadi, bukan tiap keystroke.
+  function _markOpnameMatch(itemId) {
+    if (!Auth.can('inventory','edit')) return;
+    const item = _items.find(i => i.id === itemId);
+    if (!item) return;
+    _opnameDraft[itemId] = _r2(item._stok || 0);
+    _opnameAutoMatched[itemId] = true;
+    _saveOpnameDraft();
+    renderOpnameTab();
+  }
+
+  // Bulk: tandai SEMUA barang yang BELUM diisi sebagai sesuai Stok Sistem.
+  async function _markAllRemainingMatch() {
+    if (!Auth.can('inventory','edit')) return;
+    const remaining = _getOpnamePeriodItems().filter(it => {
+      const v = _opnameDraft[it.id];
+      return v === undefined || v === '';
+    });
+    if (!remaining.length) { Notify.info('Semua barang sudah terisi'); return; }
+    const ok = await Modal.confirm({
+      title: 'Tandai Sisanya Sesuai Stok Sistem?',
+      message: `<p><strong>${remaining.length} barang</strong> yang belum diisi akan ditandai "disamakan otomatis" dengan Stok Sistem (dianggap tidak ada selisih).</p>
+        <p style="margin-top:8px;font-size:12px;color:var(--warning)">⚠ Gunakan hanya utk barang yang SUDAH benar-benar dicek fisik dan memang sesuai — jangan dipakai utk melewati barang yang belum sempat dihitung.</p>`,
+      confirmText: `Ya, Tandai ${remaining.length} Barang`,
+    });
+    if (!ok) return;
+    remaining.forEach(it => {
+      _opnameDraft[it.id] = _r2(it._stok || 0);
+      _opnameAutoMatched[it.id] = true;
+    });
+    _saveOpnameDraft();
+    renderOpnameTab();
+    Notify.success(`${remaining.length} barang ditandai sesuai Stok Sistem`);
   }
 
   function _onOpnameKey(e, rowIdx) {
@@ -3513,6 +3626,7 @@ const InventoryModule = (() => {
     const d = new Date(y, m - 1 + delta, 1);
     _opnamePeriod = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     _opnameDraft  = {};
+    _opnameAutoMatched = {};
     renderOpnameTab();
     await _loadOpnameDraft(); // restore draft for new period if exists
     renderOpnameTab();
@@ -3522,6 +3636,7 @@ const InventoryModule = (() => {
     if (!val) return;
     _opnamePeriod = val;
     _opnameDraft  = {};
+    _opnameAutoMatched = {};
     renderOpnameTab();
     await _loadOpnameDraft();
     renderOpnameTab();
@@ -3531,6 +3646,7 @@ const InventoryModule = (() => {
 
   async function _resetOpnameDraft() {
     _opnameDraft = {};
+    _opnameAutoMatched = {};
     await _clearOpnameDraft();
     renderOpnameTab();
   }
@@ -3540,20 +3656,20 @@ const InventoryModule = (() => {
     for (const item of _items) {
       const val = _opnameDraft[item.id];
       if (val === undefined || val === '') continue;
-      const jumlah = parseFloat(val);
+      const jumlah = Utils.parseNum(val);
       if (isNaN(jumlah)) continue;
-      toSave.push({ item, jumlah });
+      toSave.push({ item, jumlah, autoMatched: _opnameAutoMatched[item.id] === true });
     }
     if (!toSave.length) { Notify.warning('Belum ada data yang diisi'); return; }
 
     // Confirmation with summary table — round to 2 decimal places
-    const rowsHtml = toSave.slice(0, 15).map(({ item, jumlah }) => {
+    const rowsHtml = toSave.slice(0, 15).map(({ item, jumlah, autoMatched }) => {
       const stokSis = item._stok || 0;
       const sel = jumlah - stokSis;
       const sc  = sel === 0 ? 'var(--text-2)' : sel > 0 ? '#10b981' : '#ef4444';
       return `<tr>
-        <td style="padding:4px 8px;font-size:12px">${Utils.esc(item.nama)}</td>
-        <td style="padding:4px 8px;font-size:12px;text-align:right;font-family:monospace">${_r2(stokSis)} → ${_r2(jumlah)} ${item.satuan||''}</td>
+        <td style="padding:4px 8px;font-size:12px">${Utils.esc(item.nama)}${autoMatched?' <span style="font-size:9px;color:#10b981">(otomatis)</span>':''}</td>
+        <td style="padding:4px 8px;font-size:12px;text-align:right;font-family:monospace">${_r2(stokSis)} → ${_r2(jumlah)} ${Utils.esc(item.satuan||'')}</td>
         <td style="padding:4px 8px;font-size:12px;text-align:right;font-family:monospace;color:${sc};font-weight:700">${sel>=0?'+':''}${_r2(sel)}</td>
       </tr>`;
     }).join('');
@@ -3586,7 +3702,7 @@ const InventoryModule = (() => {
     if (!ok) return;
 
     let savedCount = 0;
-    for (const { item, jumlah } of toSave) {
+    for (const { item, jumlah, autoMatched } of toSave) {
       const log = {
         tgl       : _opnameTgl,
         itemId    : item.id,
@@ -3594,7 +3710,7 @@ const InventoryModule = (() => {
         jumlah,
         stokSistem: item._stok || 0,
         selisih   : jumlah - (item._stok || 0),
-        catatan   : 'Stok Opname ' + _opnamePeriod,
+        catatan   : 'Stok Opname ' + _opnamePeriod + (autoMatched ? ' (disamakan otomatis dgn stok sistem, bukan hasil hitung fisik)' : ''),
       };
       try { const s = await DB.saveOpnameLog(log); _opnameLogs.unshift(s); savedCount++; }
       catch(e) { console.error('[Opname] save error:', e); }
@@ -3623,6 +3739,7 @@ const InventoryModule = (() => {
     }
 
     _opnameDraft = {};
+    _opnameAutoMatched = {};
     await _clearOpnameDraft();
     renderOpnameTab();
     const msg = adjSaved > 0 ? `${savedCount} opname tersimpan, ${adjSaved} penyesuaian stok dibuat ✓` : `Stok Opname tersimpan: ${savedCount} item ✓`;
@@ -4823,6 +4940,9 @@ const InventoryModule = (() => {
     _openHPPItemDetail,
     _bulkApproveOpname,
     renderOpnameTab,
+    _opnameSort,
+    _markOpnameMatch,
+    _markAllRemainingMatch,
     _filterOpname,
     _onOpnameInput,
     _onOpnameKey,
