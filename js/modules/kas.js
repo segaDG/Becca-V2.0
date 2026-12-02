@@ -787,13 +787,13 @@ const KasModule = (() => {
       <td><input class="ks-inp" type="text" value="${(r.vendor||'').replace(/"/g,'&quot;')}" placeholder="Vendor"
             id="ks-vendor-${r.id}"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
-      <td class="ks-num"><input class="ks-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.qty||0}"
+      <td class="ks-num"><input class="ks-inp" type="text" inputmode="decimal" value="${r.qty||0}"
             id="ks-qty-${r.id}" oninput="KasModule._calcTotal('${r.id}')" style="text-align:right"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
       <td><input class="ks-inp" type="text" value="${r.satuan||''}" list="ks-sat-lst" id="ks-sat-${r.id}"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')">
           <datalist id="ks-sat-lst">${SATUANS.map(s=>`<option value="${s}">`).join('')}</datalist></td>
-      <td class="ks-num"><input class="ks-inp" type="text" inputmode="numeric" pattern="[0-9]*" value="${r.hargaSatuan||0}"
+      <td class="ks-num"><input class="ks-inp" type="text" inputmode="decimal" value="${r.hargaSatuan||0}"
             id="ks-harga-${r.id}" oninput="KasModule._calcTotal('${r.id}')" style="text-align:right"
             onkeydown="KasModule._rowKeyDown(event,'${r.id}')"></td>
       <td class="ks-num" title="Otomatis: qty × harga">
@@ -919,8 +919,8 @@ const KasModule = (() => {
 
   /* ---- CALC TOTAL ---- */
   function _calcTotal(id) {
-    const qty   = parseFloat(document.getElementById('ks-qty-'+id)?.value)   || 0;
-    const harga = parseFloat(document.getElementById('ks-harga-'+id)?.value) || 0;
+    const qty   = Utils.parseNum(document.getElementById('ks-qty-'+id)?.value)   || 0;
+    const harga = Utils.parseNum(document.getElementById('ks-harga-'+id)?.value) || 0;
     const el    = document.getElementById('ks-jumlah-'+id);
     if (!el) return;
     const total = Math.round(qty * harga);
@@ -992,11 +992,11 @@ const KasModule = (() => {
       nama:        get('nama')?.value        || '',
       type:        get('type')?.value        || '',
       vendor:      get('vendor')?.value      || '',
-      qty:         parseFloat(get('qty')?.value)    || 0,
+      qty:         Utils.parseNum(get('qty')?.value)    || 0,
       satuan:      get('sat')?.value         || '',
-      hargaSatuan: parseFloat(get('harga')?.value)  || 0,
+      hargaSatuan: Utils.parseNum(get('harga')?.value)  || 0,
       // jumlah selalu computed — qty × harga, tidak baca dari DOM (field read-only)
-      jumlah:      Math.round((parseFloat(get('qty')?.value)||0) * (parseFloat(get('harga')?.value)||0)),
+      jumlah:      Math.round((Utils.parseNum(get('qty')?.value)||0) * (Utils.parseNum(get('harga')?.value)||0)),
       penerima:    get('penerima')?.value    || '',
       status:      get('status')?.value      || '',
     };
@@ -3096,7 +3096,7 @@ const KasModule = (() => {
     if (!key) return;
     if (key === 'jumlah') { Notify.info('Total dihitung otomatis dari qty × harga'); return; }
     const isNum = key==='qty'||key==='hargaSatuan';
-    let parsed = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+    let parsed = isNum ? Utils.parseNum(val) : val;
     // Konversi tanggal display (DD-MM-YYYY) → DB format (YYYY-MM-DD)
     if (key==='tgl' && /^\d{2}-\d{2}-\d{4}$/.test(parsed)) {
       const p = parsed.split('-'); parsed = p[2]+'-'+p[1]+'-'+p[0];
@@ -3107,9 +3107,10 @@ const KasModule = (() => {
       const id = tr?.dataset?.id;
       const row = id ? _kas.find(r=>r.id===id) : null;
       if (!row || _kasLocked.has(id)) return;
+      const prev = {...row};
       row[key] = parsed;
       if (key==='qty'||key==='hargaSatuan') row.jumlah = (row.qty||0)*(row.hargaSatuan||0);
-      DB.saveKas({...row}).catch(()=>{});
+      DB.saveKas({...row}).catch(()=>{ Object.assign(row, prev); renderTransaksi(); });
       saved++;
     });
     if (saved) { Notify.success(saved+' baris diperbarui'); renderTransaksi(); }
@@ -3127,17 +3128,18 @@ const KasModule = (() => {
       const id = tr?.dataset?.id;
       const row = id ? _kas.find(r=>r.id===id) : null;
       if (!row || _kasLocked.has(id)) return;
+      const prev = {...row};
       cols.forEach((val, ci) => {
         const key = _KAS_COL_MAP[startCol + ci];
         if (!key) return;
-        if (key === 'jumlah') return; // skip \u2014 computed from qty \u00d7 harga
+        if (key === 'jumlah') return; // skip — computed from qty × harga
         const isNum = key==='qty'||key==='hargaSatuan';
-        let v = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+        let v = isNum ? Utils.parseNum(val) : val;
         if (key==='tgl' && /^\d{2}-\d{2}-\d{4}$/.test(v)) { const p=v.split('-'); v=p[2]+'-'+p[1]+'-'+p[0]; }
         row[key] = v;
       });
       row.jumlah = Math.round((row.qty||0)*(row.hargaSatuan||0));
-      DB.saveKas({...row}).catch(()=>{});
+      DB.saveKas({...row}).catch(()=>{ Object.assign(row, prev); renderTransaksi(); });
       saved++;
     });
     if (saved) { Notify.success(saved+' baris di-paste'); renderTransaksi(); }
