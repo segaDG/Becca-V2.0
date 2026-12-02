@@ -351,7 +351,7 @@ const APModule = (() => {
     if (!tbody) return;
     const key = _AP_COL_MAP[colIdx]; if (!key) return;
     const isNum = key==='qty'||key==='hargaSatuan'||key==='total';
-    const parsed = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+    const parsed = isNum ? Utils.parseNum(val) : val;
     let skipped = 0;
     const saves = [];
     targetRows.forEach(ri => {
@@ -359,12 +359,13 @@ const APModule = (() => {
       const id = tr.id.replace('ap-row-','');
       const row = _ap.find(r=>r.id===id); if (!row) return;
       if (key === 'status' && parsed === 'LUNAS' && !(row.tglBayar || row.tgl_bayar)) { skipped++; return; }
+      const prev = {...row};
       row[key] = parsed;
       if (key === 'tglBayar') row.tgl_bayar = parsed;
       if (key==='qty'||key==='hargaSatuan') row.total=(row.qty||0)*(row.hargaSatuan||0);
       // Hitung sukses dari hasil save ASLI, bukan asumsi \u2014 dulu `saved++`
       // jalan tanpa peduli DB.saveAP gagal atau tidak (selalu klaim sukses).
-      saves.push(DB.saveAP({...row}).then(() => true).catch(() => false));
+      saves.push(DB.saveAP({...row}).then(() => true).catch(() => { Object.assign(row, prev); return false; }));
     });
     const results = await Promise.all(saves);
     const saved  = results.filter(Boolean).length;
@@ -384,16 +385,17 @@ const APModule = (() => {
       const tr = tbody.children[startRow+ri]; if (!tr) return;
       const id = tr.id.replace('ap-row-','');
       const row = _ap.find(r=>r.id===id); if (!row) return;
+      const prev = {...row};
       cols.forEach((val, ci) => {
         const key = _AP_COL_MAP[startCol+ci]; if (!key) return;
         const isNum = key==='qty'||key==='hargaSatuan'||key==='total';
-        const parsed = isNum ? parseFloat(String(val).replace(/[Rp\s\u00a0.]/g,'').replace(',','.'))||0 : val;
+        const parsed = isNum ? Utils.parseNum(val) : val;
         if (key === 'status' && parsed === 'LUNAS' && !(row.tglBayar || row.tgl_bayar)) { skipped++; return; }
         row[key] = parsed;
         if (key === 'tglBayar') row.tgl_bayar = parsed;
       });
       if (row.qty && row.hargaSatuan) row.total=(row.qty||0)*(row.hargaSatuan||0);
-      saves.push(DB.saveAP({...row}).then(() => true).catch(() => false));
+      saves.push(DB.saveAP({...row}).then(() => true).catch(() => { Object.assign(row, prev); return false; }));
     });
     const results = await Promise.all(saves);
     const saved  = results.filter(Boolean).length;
@@ -465,8 +467,8 @@ const APModule = (() => {
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Qty</label>
-              <input name="qty" type="number" min="0" class="form-control" value="${d.qty||0}"
-                oninput="(function(){const q=parseFloat(this.value)||0;const h=parseFloat(document.querySelector('[name=hargaSatuan]')?.value)||0;const t=document.querySelector('[name=total]');if(t)t.value=q*h;}).call(this)">
+              <input name="qty" type="text" inputmode="decimal" class="form-control" value="${d.qty||0}"
+                oninput="(function(){const q=Utils.parseNum(this.value)||0;const h=Utils.parseNum(document.querySelector('[name=hargaSatuan]')?.value)||0;const t=document.querySelector('[name=total]');if(t)t.value=q*h;}).call(this)">
             </div>
             <div class="form-group">
               <label class="form-label">Satuan</label>
@@ -474,18 +476,18 @@ const APModule = (() => {
             </div>
             <div class="form-group">
               <label class="form-label">Harga Satuan (Rp)</label>
-              <input name="hargaSatuan" type="number" min="0" class="form-control" value="${d.hargaSatuan||0}"
-                oninput="(function(){const h=parseFloat(this.value)||0;const q=parseFloat(document.querySelector('[name=qty]')?.value)||0;const t=document.querySelector('[name=total]');if(t)t.value=q*h;}).call(this)">
+              <input name="hargaSatuan" type="text" inputmode="decimal" class="form-control" value="${d.hargaSatuan||0}"
+                oninput="(function(){const h=Utils.parseNum(this.value)||0;const q=Utils.parseNum(document.querySelector('[name=qty]')?.value)||0;const t=document.querySelector('[name=total]');if(t)t.value=q*h;}).call(this)">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Total (Rp)</label>
-              <input name="total" type="number" min="0" class="form-control" value="${d.total||0}">
+              <input name="total" type="text" inputmode="decimal" class="form-control" value="${d.total||0}">
             </div>
             <div class="form-group">
               <label class="form-label">Terbayar (Rp)</label>
-              <input name="terbayar" type="number" min="0" class="form-control" value="${d.terbayar||0}">
+              <input name="terbayar" type="text" inputmode="decimal" class="form-control" value="${d.terbayar||0}">
             </div>
             <div class="form-group">
               <label class="form-label">Status</label>
@@ -676,20 +678,6 @@ const APModule = (() => {
     } catch(err) { Notify.error('Gagal', err.message); }
   }
 
-  async function _addSupplier() {
-    const nama = document.getElementById('new-sup-name').value.trim();
-    if (!nama) return;
-    const saved = await DB.saveSupplier({ nama });
-    _suppliers.push(saved);
-    document.getElementById('sup-list-wrap')?.insertAdjacentHTML('beforeend', `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-        <span>${Utils.esc(saved.nama)}</span>
-        <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="APModule._deleteSupplier('${saved.id}')">Hapus</button>
-      </div>
-    `);
-    document.getElementById('new-sup-name').value = '';
-  }
-
   async function _deleteAP(id) {
     const deleted = _ap.find(r => r.id === id);
     if (!deleted) return;
@@ -720,9 +708,9 @@ const APModule = (() => {
     const fd   = new FormData(document.getElementById('ap-form'));
     const data = Object.fromEntries(fd.entries());
     if (!data.supplier) { Notify.warning('Supplier wajib diisi'); return; }
-    data.total       = parseFloat(data.total)       || 0;
-    data.terbayar    = parseFloat(data.terbayar)    || 0;
-    data.qty         = parseFloat(data.qty)         || 0;
+    data.total       = Utils.parseNum(data.total)       || 0;
+    data.terbayar    = Utils.parseNum(data.terbayar)    || 0;
+    data.qty         = Utils.parseNum(data.qty)         || 0;
     data.hargaSatuan = Utils.parseNum(data.hargaSatuan);
     // Normalize keterangan field
     if (!data.keterangan) data.keterangan = data.ket || '';
@@ -1071,7 +1059,11 @@ const APModule = (() => {
     const fd   = new FormData(form);
     const data = Object.fromEntries(fd.entries());
     if (!data.nama?.trim()) { Notify.warning('Nama supplier wajib diisi'); return; }
-    if (editId) data.id = editId;
+    if (editId) {
+      data.id = editId;
+      const existing = _suppliers.find(s => s.id === editId);
+      if (existing) Utils.mergePreserve(data, existing);
+    }
     try {
       const saved = await DB.saveSupplier(data);
       const idx   = _suppliers.findIndex(s=>s.id===saved.id);
@@ -1474,8 +1466,8 @@ const APModule = (() => {
     const g = f => { const el = tr.querySelector('[data-f="'+f+'"]'); return el ? el.value : null; };
     const ket = (g('keterangan') || row.keterangan || row.item || row.ket || '').trim();
     const sat = (g('satuan') || row.satuan || '').trim();
-    const qty = parseFloat(g('qty') || row.qty) || 0;
-    const hs  = parseFloat(g('hargaSatuan') || row.hargaSatuan || row.harga_satuan) || 0;
+    const qty = Utils.parseNum(g('qty') || row.qty) || 0;
+    const hs  = Utils.parseNum(g('hargaSatuan') || row.hargaSatuan || row.harga_satuan) || 0;
 
     // Validasi hanya untuk baris baru
     if (row._isNew) {
@@ -1504,8 +1496,8 @@ const APModule = (() => {
       tgl: g('tgl') || row.tgl,
       supplier: g('supplier') || row.supplier,
       keterangan: ket, item: ket, qty, satuan: sat,
-      hargaSatuan: hs, total: qty && hs ? qty*hs : (parseFloat(g('total') || row.total) || 0),
-      terbayar: parseFloat(g('terbayar') || row.terbayar) || 0,
+      hargaSatuan: hs, total: qty && hs ? qty*hs : (Utils.parseNum(g('total') || row.total) || 0),
+      terbayar: Utils.parseNum(g('terbayar') || row.terbayar) || 0,
       tglBayar: newTglBayar, tgl_bayar: newTglBayar,
       status: newStatus,
       jatuhTempo: g('jatuhTempo') || row.jatuhTempo,
@@ -1564,6 +1556,8 @@ const APModule = (() => {
       if (tglInput) { tglInput.focus(); tglInput.showPicker?.(); }
       return;
     }
+    const prevVal = row[field];
+    const prevTglBayar = row.tgl_bayar;
     row[field] = value;
     if (field === 'tglBayar') row.tgl_bayar = value;
     try {
@@ -1573,6 +1567,9 @@ const APModule = (() => {
       Notify.success('Tersimpan');
       applyFilter();
     } catch(e) {
+      row[field] = prevVal;
+      row.tgl_bayar = prevTglBayar;
+      if (el) el.value = prevVal;
       Notify.error('Gagal', e.message);
     }
   }
@@ -1592,10 +1589,10 @@ const APModule = (() => {
       +'<td style="'+p+'">'+inp('tgl',r.tgl,'date')+'</td>'
       +'<td style="'+p+'"><select data-f="supplier" data-eid="'+eid+'" onkeydown="APModule._apKey(event)" style="width:100%;border:none;outline:none;background:transparent;font-size:12px;padding:0 4px">'+supOpts+'</select></td>'
       +'<td style="'+p+'">'+inp('keterangan',r.keterangan||r.item||r.ket||'')+'</td>'
-      +'<td style="'+p+'">'+inp('qty',r.qty,'text','inputmode="numeric" pattern="[0-9]*" style="text-align:right"')+'</td>'
+      +'<td style="'+p+'">'+inp('qty',r.qty,'text','inputmode="decimal" style="text-align:right"')+'</td>'
       +'<td style="'+p+'">'+inp('satuan',r.satuan)+'</td>'
-      +'<td style="'+p+'">'+inp('hargaSatuan',r.hargaSatuan,'text','inputmode="numeric" pattern="[0-9]*"')+'</td>'
-      +'<td style="'+p+'">'+inp('total',r.total,'text','inputmode="numeric" pattern="[0-9]*"')+'</td>'
+      +'<td style="'+p+'">'+inp('hargaSatuan',r.hargaSatuan,'text','inputmode="decimal"')+'</td>'
+      +'<td style="'+p+'">'+inp('total',r.total,'text','inputmode="decimal"')+'</td>'
       +'<td style="'+p+'">'+inp('tglBayar',r.tglBayar||r.tgl_bayar||'','date')+'</td>'
       +'<td style="'+p+'"><select data-f="status" data-eid="'+eid+'" onkeydown="APModule._apKey(event)" style="width:100%;border:none;outline:none;background:transparent;font-size:11px;font-weight:700;padding:0 4px">'+stOpts+'</select></td>'
       +'<td style="'+p+'"></td>'
@@ -1665,7 +1662,7 @@ const APModule = (() => {
       const vendorName = String(r.vendor || r.supplier_nama || r.supplier || '').trim();
       const bln = (r.tgl_transaksi||r.tgl||'').substring(0,7);
       const total = r.total || 0;
-      const paid = r.status === 'LUNAS' ? total : 0;
+      const paid = _isLunas(r) ? total : 0;
       const unpaid = total - paid;
 
       if (vendorName) {
@@ -1699,17 +1696,17 @@ const APModule = (() => {
       if (!bulanMap[bln]) bulanMap[bln] = { bulan:bln, count:0, total:0, paid:0, vendors:new Set() };
       bulanMap[bln].count++;
       bulanMap[bln].total += (r.total||0);
-      if (r.status==='LUNAS') bulanMap[bln].paid += (r.total||0);
+      if (_isLunas(r)) bulanMap[bln].paid += (r.total||0);
       bulanMap[bln].vendors.add(r.vendor||'?');
     });
     const bulans = Object.values(bulanMap).sort((a,b) => a.bulan.localeCompare(b.bulan));
 
     // --- Grand totals ---
     const grandTotal  = data.reduce((s,r)=>s+(r.total||0),0);
-    const grandPaid   = data.filter(r=>r.status==='LUNAS').reduce((s,r)=>s+(r.total||0),0);
+    const grandPaid   = data.filter(r=>_isLunas(r)).reduce((s,r)=>s+(r.total||0),0);
     const grandUnpaid = grandTotal - grandPaid;
     const grandCount  = data.length;
-    const lunasCnt    = data.filter(r=>r.status==='LUNAS').length;
+    const lunasCnt    = data.filter(r=>_isLunas(r)).length;
 
     // Bulan names
     const MONTHS = ['','JAN','FEB','MAR','APR','MEI','JUN','JUL','AGS','SEP','OKT','NOV','DES'];
@@ -1962,9 +1959,9 @@ const APModule = (() => {
 
     filtered.sort((a,b)=> (a.tgl_transaksi||a.tgl||'').localeCompare(b.tgl_transaksi||b.tgl||''));
     const totalAll = filtered.reduce((s,r)=>s+(r.total||0),0);
-    const totalPaid = filtered.filter(r=>r.status==='LUNAS').reduce((s,r)=>s+(r.total||0),0);
+    const totalPaid = filtered.filter(r=>_isLunas(r)).reduce((s,r)=>s+(r.total||0),0);
     const totalUnpaid = totalAll - totalPaid;
-    const lunasCnt = filtered.filter(r=>r.status==='LUNAS').length;
+    const lunasCnt = filtered.filter(r=>_isLunas(r)).length;
     const fmtRp = (v) => 'Rp ' + Number(v||0).toLocaleString('id-ID');
     const fmtTgl = (t) => t ? t.split('-').reverse().join('-') : '-';
 
@@ -2001,7 +1998,7 @@ const APModule = (() => {
             </thead>
             <tbody>
               ${filtered.map((r,i) => {
-                const isLunas = r.status === 'LUNAS';
+                const isLunas = _isLunas(r);
                 const statusBadge = isLunas
                   ? '<span style="background:rgba(16,185,129,.15);color:#10b981;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700">LUNAS</span>'
                   : '<span style="background:rgba(239,68,68,.12);color:#ef4444;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700">BELUM</span>';
@@ -2180,8 +2177,7 @@ const APModule = (() => {
       const tgl = r.tgl_transaksi || r.tgl || '';
       if (f.dateFrom && tgl < f.dateFrom) return false;
       if (f.dateTo   && tgl > f.dateTo)   return false;
-      const status = (r.status||'').toUpperCase();
-      const isLunas = status === 'LUNAS';
+      const isLunas = _isLunas(r);
       if (!f.stBelum && !isLunas) return false;
       if (!f.stLunas && isLunas)  return false;
       const vName = String(r.vendor||r.supplier_nama||r.supplier||'').trim();
@@ -2562,13 +2558,14 @@ const APModule = (() => {
     for (const id of ids) {
       const row = _ap.find(r => r.id === id);
       if (!row) continue;
+      const prev = { status: row.status, tglBayar: row.tglBayar, tgl_bayar: row.tgl_bayar, kodeAP: row.kodeAP };
       Object.assign(row, { status: 'LUNAS', tglBayar, tgl_bayar: tglBayar, kodeAP });
       try {
         await DB.saveAP({...row});
         const cu = (typeof Auth !== 'undefined' && Auth.currentUser?.()) ? (Auth.currentUser().username || Auth.currentUser().nama) : 'me';
         _lastEditMap[id] = { by: cu, at: new Date().toISOString(), ts: Date.now(), type: 'edit_ap' };
         ok++;
-      } catch(e) { fail++; }
+      } catch(e) { Object.assign(row, prev); fail++; }
     }
     _vapChecked.clear();
     Notify.success(ok+' transaksi berhasil dibayar · '+kodeAP+(fail?' ('+fail+' gagal)':''));
