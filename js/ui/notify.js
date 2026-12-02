@@ -124,7 +124,17 @@ const Notify = {
         <button onclick="document.getElementById('_val-popup')?.remove()" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:18px;padding:0;line-height:1;flex-shrink:0;margin-left:4px">×</button>
       </div>
     `;
-    overlay.onclick = () => overlay.remove();
+    // stopPropagation PENTING: overlay ini position:fixed;inset:0 menutupi
+    // SELURUH layar, jadi klik di mana pun (utk dismiss) tetap bubble sampai
+    // ke document kalau tidak dihentikan — kalau ada listener klik-di-luar
+    // lain yang aktif di document (mis. baris tabel yang sedang divalidasi,
+    // lihat _ivOutsideClick di inventory.js), klik yang sama akan JUGA
+    // memicu listener itu, yang bisa gagal validasi lagi dan memunculkan
+    // popup IDENTIK berikutnya — user merasa "tidak bisa klik apa pun
+    // kecuali tombol ×" padahal sebenarnya popup lama tertutup lalu langsung
+    // muncul lagi. Hentikan di sini supaya klik dismiss benar2 cuma dismiss,
+    // dan klik BERIKUTNYA baru benar2 sampai ke elemen di bawahnya.
+    overlay.onclick = (e) => { e.stopPropagation(); overlay.remove(); };
     document.body.appendChild(overlay);
   },
 };
