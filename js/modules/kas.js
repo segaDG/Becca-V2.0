@@ -41,24 +41,46 @@ const KasModule = (() => {
   // Resolusi: (1) snapshot manual kalau ada → (2) otomatis hitung dari saldo awal
   // global + Σ transaksi sebelum bulan ini.
   // Returns { value, source: 'manual'|'computed', firstTxDate? }
+  // Saldo awal 1 bulan = saldo akhir (terkonfirmasi) bulan SEBELUMNYA — rantai
+  // berjalan maju dari _saldoAwal global, bulan demi bulan. Snapshot manual di
+  // bulan X SELALU menang utk bulan X sendiri, DAN jadi basis baru utk semua
+  // bulan SESUDAHNYA (bukan cuma berlaku 1 bulan lalu "hilang" lagi di bulan
+  // berikutnya — itu bug yang sebelumnya ada di sini: versi lama selalu
+  // menghitung ulang dari _saldoAwal + SEMUA transaksi sejak awal waktu,
+  // mengabaikan koreksi manual di bulan mana pun di antaranya).
   function _getSaldoAwalForMonth(yearMonth) {
     if (!yearMonth || yearMonth.length < 7) {
       return { value: _saldoAwal, source: 'computed' };
     }
-    // Manual override?
-    if (_saldoAwalSnapshots && typeof _saldoAwalSnapshots[yearMonth] === 'number') {
-      return { value: _saldoAwalSnapshots[yearMonth], source: 'manual' };
-    }
-    // Otomatis: saldo awal global + Σ kas masuk SEBELUM bulan ini − Σ kas keluar SEBELUM bulan ini
-    const cutoff = yearMonth + '-01'; // pertama bulan terpilih
-    let sumIn = 0, sumOut = 0;
+    // Group transaksi per bulan SEKALI (bukan scan ulang _kas per bulan dalam rantai)
+    const byMonth = {};
     _kas.forEach(r => {
-      const tgl = r.tgl || '';
-      if (!tgl || tgl >= cutoff) return; // skip transaksi di/sesudah bulan ini
-      if (r.type === 'Kas') sumIn += (r.jumlah || 0);
-      else                  sumOut += (r.jumlah || 0);
+      const ym = _tglToYM(r.tgl);
+      if (!ym || ym > yearMonth) return; // tidak perlu bulan setelah target
+      if (!byMonth[ym]) byMonth[ym] = { in: 0, out: 0 };
+      if (r.type === 'Kas') byMonth[ym].in += (r.jumlah || 0);
+      else                  byMonth[ym].out += (r.jumlah || 0);
     });
-    return { value: _saldoAwal + sumIn - sumOut, source: 'computed' };
+
+    const monthsSet = new Set(Object.keys(byMonth));
+    Object.keys(_saldoAwalSnapshots || {}).forEach(ym => { if (ym <= yearMonth) monthsSet.add(ym); });
+    monthsSet.add(yearMonth); // pastikan bulan yang diminta sendiri ikut diproses walau belum ada data
+    const months = [...monthsSet].sort(); // "YYYY-MM" urut benar secara string
+
+    let running = _saldoAwal;
+    let result  = { value: _saldoAwal, source: 'computed' };
+    for (const ym of months) {
+      let value, source;
+      if (_saldoAwalSnapshots && typeof _saldoAwalSnapshots[ym] === 'number') {
+        value = _saldoAwalSnapshots[ym]; source = 'manual';
+      } else {
+        value = running; source = 'computed';
+      }
+      if (ym === yearMonth) { result = { value, source }; break; }
+      const mv = byMonth[ym] || { in: 0, out: 0 };
+      running = value + mv.in - mv.out; // saldo akhir bulan ini → saldo awal bulan berikutnya
+    }
+    return result;
   }
 
   // Save snapshot manual untuk bulan tertentu (override otomatis)
