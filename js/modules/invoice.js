@@ -45,23 +45,19 @@ const InvoiceModule = (() => {
     const NAMES = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
     const months = NAMES.map((b, i) => ({ no:i+1, bulan:b, omzetInvoice:0, totalInvoice:0, totalClient:0, overdue:0, unpaid:0, pb1:0 }));
     const clientsByMonth = {};
-    // Build customer tax lookup from localStorage
-    const _custTaxMap = {};
-    try {
-      const custs = _getCustomers();
-      custs.forEach(c => {
-        _custTaxMap[c.nama] = c;
-        if (c.customerId) _custTaxMap[String(c.customerId)] = c;
-      });
-    } catch(e) {}
     _invoices.forEach(inv => {
       if (!inv.tglInvoice) return;
       const m = parseInt(inv.tglInvoice.slice(5,7), 10) - 1;
       if (m < 0 || m > 11) return;
       months[m].omzetInvoice += inv.total || 0;
       months[m].totalInvoice += 1;
-      const custData = _custTaxMap[String(inv.customerId||'')] || _custTaxMap[inv.customer||''] || {};
-      if (custData.pb1) months[m].pb1 += Math.round((inv.total || 0) * 0.1);
+      // Pakai _taxBreakdown() — SATU-SATUNYA tempat hitung pajak invoice.
+      // Dulu di sini ada reimplementasi lookup customer sendiri dengan urutan
+      // prioritas yang TERBALIK dari _taxBreakdown (customerId dulu, baru nama
+      // — _taxBreakdown sebaliknya: nama dulu, baru customerId) — bisa membuat
+      // pb1 di laporan bulanan ini beda dari pb1 yang dipakai print/email/WA
+      // untuk invoice yang sama, persis bug yang komentar _taxBreakdown coba cegah.
+      months[m].pb1 += _taxBreakdown(inv).pb1;
       if (inv.status !== 'Paid') months[m].unpaid += inv.sisa || 0;
       if (!clientsByMonth[m]) clientsByMonth[m] = new Set();
       if (inv.customerId || inv.customer) clientsByMonth[m].add(inv.customerId || inv.customer);
@@ -184,7 +180,13 @@ const InvoiceModule = (() => {
       tglBayar:       '',
       sisaHari:       null,
       total:          totalAmt,
-      afterPph:       Math.round(totalAmt * 0.9),
+      // _taxBreakdown() — SATU-SATUNYA sumber kebenaran pajak invoice (lihat
+      // _createInvoice). Dulu di sini hardcoded "* 0.9" (potongan flat 10%)
+      // tanpa peduli flag pb1/pph23 customer — invoice yang "diselamatkan"
+      // lewat jalur recovery ini (becca_order_invoices belum ke-sync ke DB)
+      // bisa dapat afterPph yang SALAH dibanding kalau dibuat lewat jalur
+      // normal _createInvoice untuk order yang sama.
+      afterPph:       _taxBreakdown({ customer: rec.customer, total: totalAmt }).grand,
       totalTerbayar:  0,
       tglTerbayar:    '',
       lamaTerbayar:   '',
@@ -432,11 +434,11 @@ const InvoiceModule = (() => {
               onclick="InvoiceModule.openInvDetail('${inv.id||inv.invoiceNum}')">
               <td class="inv-td" style="text-align:center;font-size:10px;color:var(--text-3);background:${bg}">${inv.no}</td>
               <td class="inv-td" style="text-align:center;background:${bg}">
-                ${inv.customerId ? `<span style="font-size:9px;font-weight:700;font-family:var(--font-mono);background:rgba(99,102,241,.12);color:#6366f1;padding:2px 5px;border-radius:4px">${inv.customerId}</span>` : '<span style="color:var(--border2)">-</span>'}
+                ${inv.customerId ? `<span style="font-size:9px;font-weight:700;font-family:var(--font-mono);background:rgba(99,102,241,.12);color:#6366f1;padding:2px 5px;border-radius:4px">${Utils.esc(inv.customerId)}</span>` : '<span style="color:var(--border2)">-</span>'}
               </td>
-              <td class="inv-td" style="font-weight:600;background:${bg}">${inv.customer}</td>
-              <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${inv.invoiceNum||'-'}</td>
-              <td class="inv-td" style="font-size:10px;color:var(--text-3);background:${bg}">${inv.po||'-'}</td>
+              <td class="inv-td" style="font-weight:600;background:${bg}">${Utils.esc(inv.customer)}</td>
+              <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${Utils.esc(inv.invoiceNum||'-')}</td>
+              <td class="inv-td" style="font-size:10px;color:var(--text-3);background:${bg}">${Utils.esc(inv.po||'-')}</td>
               <td class="inv-td" style="text-align:center;font-size:10px;color:var(--text-2);background:${bg};white-space:nowrap">${_fmtDate(inv.tglInvoice)}</td>
               <td class="inv-td" style="text-align:center;font-size:10px;background:${bg};white-space:nowrap">${_fmtDate(inv.tglBayar)}</td>
               <td class="inv-td" style="text-align:right;font-family:var(--font-mono);font-weight:600;background:${bg}">${_rpFull(inv.total)}</td>
@@ -562,8 +564,8 @@ const InvoiceModule = (() => {
             onmouseenter="this.querySelectorAll('td').forEach(function(t){t.dataset.ori=t.style.background;t.style.background='rgba(239,68,68,.07)'})"
             onmouseleave="this.querySelectorAll('td').forEach(function(t){t.style.background=t.dataset.ori})">
             <td class="inv-td" style="text-align:center;font-size:10px;color:var(--text-3);background:${bg}">${i+1}</td>
-            <td class="inv-td" style="font-weight:600;background:${bg}">${inv.customer}</td>
-            <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${inv.invoiceNum||'-'}</td>
+            <td class="inv-td" style="font-weight:600;background:${bg}">${Utils.esc(inv.customer)}</td>
+            <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${Utils.esc(inv.invoiceNum||'-')}</td>
             <td class="inv-td" style="text-align:center;font-size:10px;font-weight:600;background:${bg}">${_fmtDate(inv.tglBayar)}</td>
             <td class="inv-td" style="text-align:center;background:${bg}">
               <span style="font-weight:700;font-size:14px;color:#ef4444">${d}</span>
@@ -611,10 +613,10 @@ const InvoiceModule = (() => {
           return `<tr onmouseenter="this.querySelectorAll('td').forEach(function(t){t.dataset.ori=t.style.background;t.style.background='rgba(245,158,11,.07)'})" onmouseleave="this.querySelectorAll('td').forEach(function(t){t.style.background=t.dataset.ori})" style="border-bottom:1px solid var(--border)">
             <td class="inv-td" style="text-align:center;font-size:10px;color:var(--text-3);background:${bg}">${i+1}</td>
             <td class="inv-td" style="text-align:center;background:${bg}">
-              ${inv.customerId?`<span style="font-size:9px;font-weight:700;font-family:var(--font-mono);background:rgba(99,102,241,.12);color:#6366f1;padding:2px 5px;border-radius:4px">${inv.customerId}</span>`:'<span style="color:var(--border2)">-</span>'}
+              ${inv.customerId?`<span style="font-size:9px;font-weight:700;font-family:var(--font-mono);background:rgba(99,102,241,.12);color:#6366f1;padding:2px 5px;border-radius:4px">${Utils.esc(inv.customerId)}</span>`:'<span style="color:var(--border2)">-</span>'}
             </td>
-            <td class="inv-td" style="font-weight:600;background:${bg}">${inv.customer}</td>
-            <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${inv.invoiceNum||'-'}</td>
+            <td class="inv-td" style="font-weight:600;background:${bg}">${Utils.esc(inv.customer)}</td>
+            <td class="inv-td" style="font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:${bg}">${Utils.esc(inv.invoiceNum||'-')}</td>
             <td class="inv-td" style="text-align:center;font-size:10px;color:var(--text-2);background:${bg}">${_fmtDate(inv.tglInvoice)}</td>
             <td class="inv-td" style="text-align:center;font-size:10px;font-weight:600;background:${bg}">${_fmtDate(inv.tglBayar)}</td>
             <td class="inv-td" style="text-align:center;background:${bg}">
@@ -771,15 +773,15 @@ const InvoiceModule = (() => {
             <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:8px">Info Invoice</div>
             <div class="inv-det-row"><span class="inv-det-lbl">Nomor</span>
               <span class="inv-det-val" id="det-nomor-display"
-                style="font-family:var(--font-mono);font-weight:700;font-size:13px;color:#6366f1">${inv.invoiceNum||'-'}</span></div>
+                style="font-family:var(--font-mono);font-weight:700;font-size:13px;color:#6366f1">${Utils.esc(inv.invoiceNum||'-')}</span></div>
             <div class="inv-det-row"><span class="inv-det-lbl">Customer</span>
-              <span class="inv-det-val" style="font-weight:600">${inv.customer}</span></div>
+              <span class="inv-det-val" style="font-weight:600">${Utils.esc(inv.customer)}</span></div>
             <div class="inv-det-row"><span class="inv-det-lbl">Periode</span>
               <span class="inv-det-val">${orderRec?(_fmtDate(orderRec.dari)+' s/d '+_fmtDate(orderRec.sampai)):(inv.tglInvoice||'-')}</span></div>
             <div class="inv-det-row"><span class="inv-det-lbl">Jatuh Tempo</span>
               <span class="inv-det-val">${_fmtDate(inv.tglBayar)||'-'}</span></div>
             <div class="inv-det-row"><span class="inv-det-lbl">PO #</span>
-              <span class="inv-det-val" style="font-family:var(--font-mono);font-size:11px">${inv.po||'-'}</span></div>
+              <span class="inv-det-val" style="font-family:var(--font-mono);font-size:11px">${Utils.esc(inv.po||'-')}</span></div>
             ${inv.invoiceNum&&inv.invoiceNum.match(/R+$/) ? `
               <div style="margin-top:6px;padding:4px 8px;background:rgba(245,158,11,.1);
                 border:1px solid rgba(245,158,11,.3);border-radius:5px;font-size:10px;color:#f59e0b">
@@ -956,6 +958,7 @@ const InvoiceModule = (() => {
     // Update di _invoices (in-memory) — nomor, totals breakdown, DAN total
     // tagihan harus ikut direvisi bersamaan supaya rekap & invoice tidak
     // menampilkan angka yang berbeda, dan AR/pembayaran tidak stale.
+    const _prevInv = { invoiceNum: inv.invoiceNum, totals: inv.totals, total: inv.total, afterPph: inv.afterPph, sisa: inv.sisa, status: inv.status };
     inv.invoiceNum = newNomor;
     inv.totals     = newTotals;
     inv.total      = newSubtotal;
@@ -963,12 +966,24 @@ const InvoiceModule = (() => {
     inv.sisa       = Math.max(0, newSubtotal - (inv.totalTerbayar||0));
     inv.status     = (inv.totalTerbayar||0) >= newSubtotal ? 'Paid' : 'Unpaid';
 
-    // Sync ke DB: changed orders + invoice dengan nomor & total baru
+    // Sync ke DB: changed orders + invoice dengan nomor & total baru.
+    // Kalau gagal, JANGAN klaim sukses — rollback inv ke state sebelumnya
+    // supaya tidak ada tampilan "tersimpan" yang bohong (revisi finansial,
+    // bukan sekadar UI state).
     try {
       const changedOrderIds = new Set(Object.keys(changes));
-      await Promise.all(allOrders.filter(o => changedOrderIds.has(o.id)).map(o => DB.saveOrder(Object.assign({}, o)).catch(()=>{})));
+      const orderResults = await Promise.all(allOrders.filter(o => changedOrderIds.has(o.id)).map(o => DB.saveOrder(Object.assign({}, o)).then(()=>true).catch(e=>{ console.warn('[InvoiceModule] reviseInv saveOrder error:', e); return false; })));
       await DB.saveInvoice(Object.assign({}, inv));
-    } catch(e) { console.warn('[InvoiceModule] reviseInv DB sync error:', e); }
+      if (orderResults.some(r => !r)) {
+        Notify.error('Sebagian order gagal tersimpan ke server', 'Revisi invoice tetap tersimpan, tapi rekap order mungkin tidak lengkap — cek koneksi lalu coba lagi.');
+      }
+    } catch(e) {
+      console.warn('[InvoiceModule] reviseInv DB sync error:', e);
+      Object.assign(inv, _prevInv);
+      Notify.error('Gagal menyimpan revisi ke server', 'Perubahan dibatalkan — coba lagi.');
+      setTimeout(() => _renderFull(), 50);
+      return;
+    }
 
     Modal.close(window._beccaDetailModalId);
     Notify.success(`Revisi tersimpan: ${oldNomor} → ${newNomor}`);
@@ -989,6 +1004,7 @@ const InvoiceModule = (() => {
       if (diff >= 0) lamaTerbayar = diff + ' Hari';
     }
 
+    const _prevInv = { totalTerbayar: inv.totalTerbayar, tglTerbayar: inv.tglTerbayar, lamaTerbayar: inv.lamaTerbayar, sisa: inv.sisa, status: inv.status };
     inv.totalTerbayar = totalTerbayar;
     inv.tglTerbayar   = tglTerbayar;
     inv.lamaTerbayar  = lamaTerbayar;
@@ -1000,7 +1016,10 @@ const InvoiceModule = (() => {
       Notify.success('Pembayaran tersimpan ✓');
     } catch(e) {
       console.warn('[InvoiceModule] savePayment DB error:', e);
-      Notify.error('Gagal simpan ke DB');
+      Object.assign(inv, _prevInv);
+      Notify.error('Gagal simpan ke DB', 'Perubahan dibatalkan — coba lagi.');
+      setTimeout(() => _renderFull(), 50);
+      return;
     }
     Modal.close(window._beccaDetailModalId);
     setTimeout(() => _renderFull(), 50);
@@ -1103,9 +1122,9 @@ www.pangan.co.id`;
           <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:8px">Detail Pengiriman</div>
           <div style="display:grid;grid-template-columns:120px 1fr;gap:8px 12px;align-items:center">
             <span style="font-size:11px;color:var(--text-3)">No. Invoice</span>
-            <span style="font-weight:700;font-family:var(--font-mono);color:#6366f1">${inv.invoiceNum}</span>
+            <span style="font-weight:700;font-family:var(--font-mono);color:#6366f1">${Utils.esc(inv.invoiceNum)}</span>
             <span style="font-size:11px;color:var(--text-3)">Customer</span>
-            <span style="font-weight:600">${inv.customer}</span>
+            <span style="font-weight:600">${Utils.esc(inv.customer)}</span>
             <span style="font-size:11px;color:var(--text-3)">Total Tagihan</span>
             <span style="font-weight:700;color:#10b981">${rp(grand)}</span>
           </div>
@@ -1113,7 +1132,7 @@ www.pangan.co.id`;
         <div class="form-group">
           <label class="form-label">Email Penerima</label>
           <input class="form-control" id="email-to" type="email"
-            value="${custEmail}"
+            value="${Utils.esc(custEmail)}"
             placeholder="finance@perusahaan.com"
             style="font-family:var(--font-mono)">
           ${!custEmail ? '<div style="font-size:10px;color:#f59e0b;margin-top:4px">⚠ Email customer belum diisi di data Customer</div>' : ''}
@@ -1126,7 +1145,7 @@ www.pangan.co.id`;
         </div>
         <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:4px">
           <div style="font-size:10px;font-weight:700;color:var(--text-3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.07em">Preview Subject</div>
-          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text)">Invoice #${inv.invoiceNum} — ${inv.customer} — Periode ${periodeStr}</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text)">Invoice #${Utils.esc(inv.invoiceNum)} — ${Utils.esc(inv.customer)} — Periode ${periodeStr}</div>
         </div>
         <div style="margin-top:12px;padding:10px 14px;background:rgba(99,102,241,.05);border:1px solid rgba(99,102,241,.2);border-radius:8px;font-size:10px;color:var(--text-3)">
           💡 Email akan dibuka di aplikasi email default kamu (Gmail, Outlook, dll). Kamu bisa review dan kirim dari sana. Lampirkan PDF invoice secara manual jika diperlukan.
@@ -1277,7 +1296,7 @@ Terima kasih.
         <div style="text-align:right">
           <div style="font-size:28px;font-weight:900;color:${C.NAVY}">${docTitle}</div>
           <div style="font-size:11px;font-weight:700;color:${C.NAVY_D};background:${C.BP};padding:3px 8px;border-radius:3px;margin-top:4px">#${docNum}</div>
-          ${inv.po ? `<div style="font-size:9px;color:${C.GRY};margin-top:3px">PO: <strong>${inv.po}</strong></div>` : ''}
+          ${inv.po ? `<div style="font-size:9px;color:${C.GRY};margin-top:3px">PO: <strong>${Utils.esc(inv.po)}</strong></div>` : ''}
         </div>
       </div>`;
 
@@ -1285,7 +1304,7 @@ Terima kasih.
       <div style="background:${C.NAVY};color:#fff;padding:4px 10px;font-weight:700;font-size:9px;letter-spacing:.08em;margin-top:6px">  BILL TO</div>
       <div style="padding:5px 10px 6px;border:1px solid #dde3f0;border-top:none;margin-bottom:6px">
         <div style="font-size:8px;color:${C.GRY}">Invoice Receiving</div>
-        <div style="font-size:12px;font-weight:700;color:${C.NAVY_D};margin:2px 0">${inv.customer}</div>
+        <div style="font-size:12px;font-weight:700;color:${C.NAVY_D};margin:2px 0">${Utils.esc(inv.customer)}</div>
       </div>`;
 
     const periodeBar = `
@@ -1294,7 +1313,7 @@ Terima kasih.
         <div style="background:${C.NAVY_M};color:#fff;display:flex;align-items:center;justify-content:center;flex:1;font-weight:700;font-size:12px">${periodeStr}</div>
       </div>`;
 
-    const _signDate = inv._signDate || periodeStr;
+    const _signDate = Utils.esc(inv._signDate || periodeStr);
     const signAreaRekap = `
       <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px">
         <div style="display:flex;flex-direction:column;align-items:flex-start;min-width:180px">
@@ -1304,7 +1323,7 @@ Terima kasih.
         <div style="text-align:center;min-width:160px">
           <div style="margin-top:80px;border-top:1px solid #333;padding-top:3px">
             <div style="font-weight:700;font-size:10px">Manager / PIC</div>
-            <div style="font-size:8px;color:${C.GRY}">${inv.customer}</div>
+            <div style="font-size:8px;color:${C.GRY}">${Utils.esc(inv.customer)}</div>
           </div>
         </div>
       </div>`;
@@ -1402,7 +1421,7 @@ Terima kasih.
       const addDescMap = {};
       _ADD_OPTIONS.forEach(o => { addDescMap[o.key] = o.label; });
       invItemsHtml += addRows.map((r,i) => {
-        const desc = 'Additional — ' + (addDescMap[r.jenis] || r.jenis);
+        const desc = 'Additional — ' + Utils.esc(addDescMap[r.jenis] || r.jenis);
         const stripe = i%2===0 ? C.BP : '#ffffff';
         return `<tr style="background:${stripe}">
           <td style="padding:5px 8px;border:1px solid #dde3f0;font-size:9px;text-align:left;font-style:italic">${desc}</td>
@@ -1442,7 +1461,7 @@ Terima kasih.
 
     const html = `<!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><title>${inv.invoiceNum} — ${inv.customer}</title>
+<head><meta charset="UTF-8"><title>${Utils.esc(inv.invoiceNum)} — ${Utils.esc(inv.customer)}</title>
 <style>${css}</style>
 </head>
 <body>
@@ -1615,7 +1634,7 @@ Terima kasih.
             <label class="form-label">Nama Perusahaan *</label>
             <select class="form-control" id="ic-cust" onchange="InvoiceModule._previewCreate()">
               <option value="">— Pilih Customer —</option>
-              ${custAvail.map(n=>`<option value="${n}">${n}</option>`).join('')}
+              ${custAvail.map(n=>`<option value="${Utils.esc(n)}">${Utils.esc(n)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -1741,7 +1760,7 @@ Terima kasih.
 
     area.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <strong style="font-size:12px;color:var(--text)">${list.length} order — <span style="color:#6366f1">${cust}</span></strong>
+        <strong style="font-size:12px;color:var(--text)">${list.length} order — <span style="color:#6366f1">${Utils.esc(cust)}</span></strong>
         <span style="font-size:11px;color:var(--text-3)">${dari?_fmtDate(dari):'--'} s/d ${sampai?_fmtDate(sampai):'--'}</span>
       </div>
       <div style="overflow-x:auto;border-radius:6px;border:1px solid var(--border)">
@@ -1773,7 +1792,7 @@ Terima kasih.
       _extraEl.style.cssText = 'margin-top:12px;padding:12px 14px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.3);border-radius:8px';
       _extraEl.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">'
-        + '<div style="font-size:12px;font-weight:700;color:#d97706">&#9888; ' + extraList.length + ' order dengan nama lain (ID: ' + _selId + ') — centang untuk dimasukkan ke invoice ini</div>'
+        + '<div style="font-size:12px;font-weight:700;color:#d97706">&#9888; ' + extraList.length + ' order dengan nama lain (ID: ' + Utils.esc(_selId) + ') — centang untuk dimasukkan ke invoice ini</div>'
         + '<label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;margin-left:12px">'
         + '<input type="checkbox" id="ic-extra-all" onchange="InvoiceModule._toggleExtraAll(this.checked)" style="width:14px;height:14px;accent-color:#6366f1;cursor:pointer">'
         + ' Centang Semua</label></div>'
@@ -1788,7 +1807,7 @@ Terima kasih.
         + extraList.map(function(o,i){
             return '<tr style="background:'+(i%2===0?'var(--surface)':'var(--surface2)')+';border-bottom:1px solid var(--border)">'
               + '<td style="padding:5px 8px;text-align:center"><input type="checkbox" class="ic-extra-chk" data-id="'+o.id+'" style="width:14px;height:14px;accent-color:#6366f1;cursor:pointer"></td>'
-              + '<td style="padding:5px 8px;font-size:11px;color:var(--text-3);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+o.namaPerusahaan+'">'+o.namaPerusahaan+'</td>'
+              + '<td style="padding:5px 8px;font-size:11px;color:var(--text-3);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+Utils.esc(o.namaPerusahaan)+'">'+Utils.esc(o.namaPerusahaan)+'</td>'
               + '<td style="padding:5px 8px;font-weight:600;white-space:nowrap">'+_fmtDate(o.tglOrder)+'</td>'
               + visibleCols.map(c=>'<td style="padding:5px;text-align:center">'+((o[c.key]||0)>0?'<b>'+o[c.key]+'</b>':'<span style="color:var(--border2)">-</span>')+'</td>').join('')
               + '</tr>';
@@ -2081,7 +2100,7 @@ Terima kasih.
     const label = inv.invoiceNum || inv.customer || key;
     const ok = await Modal.confirm({
       title: 'Hapus Invoice',
-      message: `Hapus invoice <strong>${label}</strong>? Data ini tidak dapat dikembalikan.`,
+      message: `Hapus invoice <strong>${Utils.esc(label)}</strong>? Data ini tidak dapat dikembalikan.`,
       confirmText: 'Hapus',
       danger: true,
     });

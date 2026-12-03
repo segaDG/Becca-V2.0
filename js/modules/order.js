@@ -63,7 +63,7 @@ const OrderModule = (() => {
   }
   function _invBadge(o) {
     if (!o.invoiced) return '';
-    return `<span style="font-size:9px;background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3);padding:1px 5px;border-radius:10px;font-weight:700" title="${o.invoiceRef||''}">✓INV</span>`;
+    return `<span style="font-size:9px;background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3);padding:1px 5px;border-radius:10px;font-weight:700" title="${Utils.esc(o.invoiceRef||'')}">✓INV</span>`;
   }
   function _save() { localStorage.setItem('becca_orders', JSON.stringify(_data)); }
   function _saveCols() { localStorage.setItem('becca_order_columns', JSON.stringify(_cols)); }
@@ -233,7 +233,7 @@ const OrderModule = (() => {
     _cols.forEach((c, ci) => {
       const m = _groupMeta[c.group||'cx'] || _groupMeta.cx;
       col += `<th class="ord-th" style="background:${m.bg};border-left:1px solid rgba(255,255,255,.06);cursor:pointer" onclick="OrderModule.editHeader(${ci})">
-        <div class="hdr-wrap"><span>${c.label}</span><span class="hdr-btn" title="Edit nama kolom">✎</span></div>
+        <div class="hdr-wrap"><span>${Utils.esc(c.label)}</span><span class="hdr-btn" title="Edit nama kolom">✎</span></div>
       </th>`;
     });
     col += `<th class="ord-th">Jenis</th><th class="ord-th">Aksi</th></tr>`;
@@ -289,10 +289,10 @@ const OrderModule = (() => {
         style="border-bottom:1px solid var(--border)${o.invoiced?';opacity:.72':''}">
         <td class="ord-td ord-hide-mob" style="font-size:10px;color:var(--text-3);background:${bg}">${(_page-1)*_perPage+i+1}</td>
         <td class="ord-td ord-hide-mob" style="text-align:left;font-size:10px;font-family:var(--font-mono);color:var(--text-2);background:${bg};white-space:nowrap">${_fmtTs(o.timestamp)}</td>
-        <td class="ord-td ord-hide-mob" style="text-align:left;font-size:10px;color:var(--text-2);background:${bg};white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis">${o.pelapor||'-'}</td>
+        <td class="ord-td ord-hide-mob" style="text-align:left;font-size:10px;color:var(--text-2);background:${bg};white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis">${Utils.esc(o.pelapor||'-')}</td>
         <td class="ord-td" style="font-weight:600;font-size:10px;background:${bg};white-space:nowrap">${_fmtDate(o.tglOrder)}</td>
         <td class="ord-td" style="text-align:left;font-weight:600;background:${bg}">
-          <div class="ord-cell" ondblclick="OrderModule.startEdit('${oid}','namaPerusahaan',this)" title="Double-klik untuk edit">${o.namaPerusahaan||'-'}</div>
+          <div class="ord-cell" ondblclick="OrderModule.startEdit('${oid}','namaPerusahaan',this)" title="Double-klik untuk edit">${Utils.esc(o.namaPerusahaan||'-')}</div>
         </td>
         ${cells}
         <td class="ord-td" style="background:${bg}">${_jenisBadge(o.catatan)} ${_invBadge(o)}</td>
@@ -335,7 +335,7 @@ const OrderModule = (() => {
       const custs = _getOrderableCustomers();
       if (custs.length) {
         cell.innerHTML = `<select style="width:100%;border:2px solid #6366f1;border-radius:3px;background:var(--surface);color:var(--text);font-size:11px;outline:none">
-          ${custs.map(c=>`<option value="${c.nama}" ${c.nama===cur?'selected':''}>${c.customerId ? c.customerId+' — ' : ''}${c.namaShort ? c.namaShort+' / ' : ''}${c.nama}</option>`).join('')}
+          ${custs.map(c=>`<option value="${Utils.esc(c.nama)}" ${c.nama===cur?'selected':''}>${c.customerId ? Utils.esc(c.customerId)+' — ' : ''}${c.namaShort ? Utils.esc(c.namaShort)+' / ' : ''}${Utils.esc(c.nama)}</option>`).join('')}
         </select>`;
         const sel = cell.querySelector('select');
         sel.focus();
@@ -401,7 +401,7 @@ const OrderModule = (() => {
       <tr style="border-bottom:1px solid var(--border);background:${i%2===0?'var(--surface)':'var(--surface2)'}">
         <td style="padding:6px 10px;font-family:var(--font-mono);font-size:10px;color:var(--text-3)">${c.key}</td>
         <td style="padding:5px 8px">
-          <input value="${c.label}" maxlength="10"
+          <input value="${Utils.esc(c.label)}" maxlength="10"
             style="width:80px;padding:4px 7px;border:1px solid var(--border);border-radius:5px;background:var(--surface2);font-size:12px;color:var(--text);font-weight:600"
             onchange="OrderModule._setColLabel(${i},this.value)">
         </td>
@@ -540,7 +540,7 @@ const OrderModule = (() => {
     if (o.invoiced) { Notify.warning('Order sudah di-invoice, tidak bisa dihapus'); return; }
     const ok = await Modal.confirm({
       title: 'Hapus Order',
-      message: `Hapus order <strong>${o.namaPerusahaan}</strong> (${o.tglOrder})?`,
+      message: `Hapus order <strong>${Utils.esc(o.namaPerusahaan)}</strong> (${o.tglOrder})?`,
       confirmText: 'Hapus',
       danger: true,
     });
@@ -665,14 +665,14 @@ const OrderModule = (() => {
     ) : custs;
     dd.innerHTML = filtered.length
       ? filtered.map(c => {
-          const safe = c.nama.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+          const safe = c.nama.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;');
           const isBagian = !!c.parentId;
           const badge = isBagian && c.customerId
-            ? `<span style="font-size:11px;font-weight:700;color:#6366f1;background:rgba(99,102,241,.1);padding:1px 7px;border-radius:var(--r-full);font-family:monospace;flex-shrink:0">${c.customerId}</span>`
+            ? `<span style="font-size:11px;font-weight:700;color:#6366f1;background:rgba(99,102,241,.1);padding:1px 7px;border-radius:var(--r-full);font-family:monospace;flex-shrink:0">${Utils.esc(c.customerId)}</span>`
             : '';
           const label = isBagian && c.namaShort
-            ? `<span style="font-size:12px;color:var(--text);font-weight:600">${c.namaShort}</span><span style="font-size:11px;color:var(--text-3);margin-left:4px">${c.nama}</span>`
-            : `<span style="font-size:12px;color:var(--text)">${c.namaShort ? `<strong>${c.namaShort}</strong> — ` : ''}${c.nama}</span>`;
+            ? `<span style="font-size:12px;color:var(--text);font-weight:600">${Utils.esc(c.namaShort)}</span><span style="font-size:11px;color:var(--text-3);margin-left:4px">${Utils.esc(c.nama)}</span>`
+            : `<span style="font-size:12px;color:var(--text)">${c.namaShort ? `<strong>${Utils.esc(c.namaShort)}</strong> — ` : ''}${Utils.esc(c.nama)}</span>`;
           return `<div style="padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px"
             onmousedown="OrderModule._ofCustSelect('${mid}','${safe}')"
             onmouseover="this.style.background='var(--surface2)'"
@@ -774,7 +774,7 @@ const OrderModule = (() => {
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
                     color:${color};margin-bottom:6px;padding:4px 8px;background:${color}18;border-radius:6px">${label}</div>
         <div style="font-size:11px;color:var(--text-3);margin-bottom:6px">
-          ${o.tglOrder} · ${o.catatan||'—'} · Pelapor: ${o.pelapor||'—'}
+          ${o.tglOrder} · ${Utils.esc(o.catatan||'—')} · Pelapor: ${Utils.esc(o.pelapor||'—')}
         </div>
         ${rows ? `<table style="width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:8px;overflow:hidden">${rows}</table>`
                : `<div style="padding:12px;text-align:center;font-size:12px;color:var(--text-3);background:var(--surface2);border-radius:8px">Semua nilai 0</div>`}
@@ -789,7 +789,7 @@ const OrderModule = (() => {
       size: 'modal-lg',
       body: `
         <div style="padding:10px 0 14px;font-size:13px;color:var(--text-2)">
-          Order <strong>${newOrder.namaPerusahaan}</strong> tanggal <strong>${newOrder.tglOrder}</strong>
+          Order <strong>${Utils.esc(newOrder.namaPerusahaan)}</strong> tanggal <strong>${newOrder.tglOrder}</strong>
           sudah ada. Apakah Anda ingin memperbarui dengan data baru?
         </div>
         <div style="display:flex;gap:16px;align-items:flex-start">
