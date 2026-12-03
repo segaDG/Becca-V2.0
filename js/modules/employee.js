@@ -1020,8 +1020,8 @@ const EmployeeModule = (() => {
             <input name="jabatan" class="form-control" value="${Utils.esc(d.jabatan||'')}">
           </div>
           <div class="form-group">
-            <label class="form-label">Divisi / Departemen</label>
-            <input name="departemen" class="form-control" value="${Utils.esc(d.departemen||d.divisi||'')}" list="dept-list-${mid}" autocomplete="off" placeholder="Pilih atau ketik divisi...">
+            <label class="form-label">Divisi / Departemen <span class="req">*</span></label>
+            <input name="departemen" class="form-control" value="${Utils.esc(d.departemen||d.divisi||'')}" list="dept-list-${mid}" autocomplete="off" placeholder="Pilih atau ketik divisi..." required>
             <datalist id="dept-list-${mid}">
               ${[...new Set(_employees.map(e=>e.divisi||e.departemen).filter(Boolean))].sort().map(div=>`<option value="${Utils.esc(div)}">`).join('')}
             </datalist>
@@ -1092,6 +1092,7 @@ const EmployeeModule = (() => {
     const fd   = new FormData(document.getElementById('emp-form'));
     const data = Object.fromEntries(fd.entries());
     if (!data.nama) { Notify.warning('Nama wajib diisi'); return; }
+    if (!String(data.departemen||'').trim()) { Notify.warning('Divisi wajib diisi'); return; }
     if (!data.grupGajian) { Notify.warning('Grup Gajian belum diisi untuk ' + data.nama + ' — karyawan bisa tertinggal saat payroll'); }
     data.gajiPokok = parseInt(data.gajiPokok)||0;
     data.tunjangan = parseInt(data.tunjangan)||0;
