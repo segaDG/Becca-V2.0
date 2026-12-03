@@ -636,7 +636,7 @@ const DeliveryModule = (() => {
     if (unassigned.length > 0) {
       const totalPax = unassigned.reduce((s,e)=>s+(e.totalPax||0),0);
       findings.push({
-        severity: 'medium', icon: '🚛',
+        severity: 'medium', icon: Icons.use('truck', {size:14}),
         title: `${unassigned.length} pengantaran belum assign driver`,
         desc: `Total <strong>${totalPax} pax</strong> belum ada driver. Customer: ${Utils.esc([...new Set(unassigned.map(e=>e.customerName).filter(Boolean))].slice(0,5).join(', '))}${unassigned.length>5?'...':''}.`,
       });
@@ -650,14 +650,14 @@ const DeliveryModule = (() => {
     if (pastDueNotDelivered.length > 0) {
       pastDueNotDelivered.slice(0, 5).forEach(e => {
         findings.push({
-          severity: 'high', icon: '⚠',
+          severity: 'high', icon: Icons.use('alert-triangle', {size:14, color:'#dc2626'}),
           title: `Pengantaran lewat tanggal: ${Utils.esc(e.customerName||'-')}`,
           desc: `Tanggal <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong> sudah lewat, status masih "${Utils.esc(e.status||'pending')}". Total <strong>${e.totalPax||0} pax</strong>. Cek apakah sudah delivered tapi belum di-mark, atau memang gagal.`,
         });
       });
       if (pastDueNotDelivered.length > 5) {
         findings.push({
-          severity: 'medium', icon: '📋',
+          severity: 'medium', icon: Icons.use('clipboard', {size:14}),
           title: `+ ${pastDueNotDelivered.length - 5} pengantaran past-due lainnya`,
           desc: `Total ${pastDueNotDelivered.length} entry past-due belum delivered/cancelled. Buka tab Jadwal untuk review semua.`,
         });
@@ -670,7 +670,7 @@ const DeliveryModule = (() => {
       const rate = (stats.delivered / stats.trips) * 100;
       if (rate < 60) {
         findings.push({
-          severity: 'medium', icon: '📉',
+          severity: 'medium', icon: Icons.use('trending-down', {size:14, color:'#f59e0b'}),
           title: `Driver completion rate rendah: ${Utils.esc(drvName)}`,
           desc: `Hanya <strong>${stats.delivered} dari ${stats.trips}</strong> (${rate.toFixed(0)}%) trip terselesaikan. Cek koordinasi atau kondisi driver.`,
         });
@@ -691,7 +691,7 @@ const DeliveryModule = (() => {
       list.forEach(e => {
         if (mean > 0 && e.totalPax > mean * 3) {
           findings.push({
-            severity: 'medium', icon: '🔢',
+            severity: 'medium', icon: Icons.use('bar-chart', {size:14}),
             title: `Pax tidak wajar: ${Utils.esc(cust)}`,
             desc: `Pengantaran <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong>: <strong>${e.totalPax} pax</strong> — biasanya ${Utils.esc(cust)} rata-rata <strong>${Math.round(mean)} pax</strong>. Kemungkinan typo input atau order spesial.`,
           });
@@ -706,7 +706,7 @@ const DeliveryModule = (() => {
 
     if (!top.length) {
       return `<div style="margin-top:var(--s4);padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);font-size:12px;color:var(--success);text-align:center">
-        ✅ Tidak ada anomali pengantaran terdeteksi minggu ini
+        ${Icons.use('check', {size:14, color:'var(--success)'})} Tidak ada anomali pengantaran terdeteksi minggu ini
       </div>`;
     }
 
@@ -717,7 +717,7 @@ const DeliveryModule = (() => {
 
     return `<div style="margin-top:var(--s4);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden">
       <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-        <span style="font-size:14px;font-weight:700;color:var(--heading)">🚨 Anomali Pengantaran</span>
+        <span style="font-size:14px;font-weight:700;color:var(--heading);display:inline-flex;align-items:center;gap:6px;vertical-align:middle">${Icons.use('alert-triangle', {size:14, color:'#dc2626'})} Anomali Pengantaran</span>
         <span style="font-size:11px;color:var(--text-3);margin-left:6px">${findings.length} temuan minggu ini</span>
       </div>
       <div style="padding:var(--s4);max-height:480px;overflow-y:auto">

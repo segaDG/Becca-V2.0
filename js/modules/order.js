@@ -151,8 +151,8 @@ const OrderModule = (() => {
         <p>Rekapitulasi order masuk · ${_data.length} record</p>
       </div>
       <div class="page-header-right" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost" onclick="OrderModule.openColManager()" style="font-size:12px">
-          ⚙ Kelola Kolom
+        <button class="btn btn-ghost" onclick="OrderModule.openColManager()" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+          ${Icons.use('settings', {size:13})} Kelola Kolom
         </button>
         <button class="btn btn-primary" onclick="OrderModule.openModal()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14"/></svg>
@@ -233,7 +233,7 @@ const OrderModule = (() => {
     _cols.forEach((c, ci) => {
       const m = _groupMeta[c.group||'cx'] || _groupMeta.cx;
       col += `<th class="ord-th" style="background:${m.bg};border-left:1px solid rgba(255,255,255,.06);cursor:pointer" onclick="OrderModule.editHeader(${ci})">
-        <div class="hdr-wrap"><span>${Utils.esc(c.label)}</span><span class="hdr-btn" title="Edit nama kolom">✎</span></div>
+        <div class="hdr-wrap"><span>${Utils.esc(c.label)}</span><span class="hdr-btn" title="Edit nama kolom" style="display:inline-flex;align-items:center">${Icons.use('edit', {size:9})}</span></div>
       </th>`;
     });
     col += `<th class="ord-th">Jenis</th><th class="ord-th">Aksi</th></tr>`;
@@ -297,7 +297,7 @@ const OrderModule = (() => {
         ${cells}
         <td class="ord-td" style="background:${bg}">${_jenisBadge(o.catatan)} ${_invBadge(o)}</td>
         <td class="ord-td" style="background:${bg}">
-          <button onclick="OrderModule.deleteOrder('${oid}')" style="width:24px;height:24px;border-radius:4px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.07);cursor:pointer;color:#ef4444;font-size:11px" title="Hapus">✕</button>
+          <button onclick="OrderModule.deleteOrder('${oid}')" style="width:24px;height:24px;border-radius:4px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.07);cursor:pointer;color:#ef4444;font-size:11px;display:flex;align-items:center;justify-content:center" title="Hapus">${Icons.use('trash', {size:12})}</button>
         </td>
       </tr>`;
       }).join('');
@@ -430,7 +430,7 @@ const OrderModule = (() => {
     const mid = Utils.uid();
     Modal.open({
       id: mid,
-      title: '⚙ Kelola Kolom',
+      title: `${Icons.use('settings', {size:15})} Kelola Kolom`,
       size: 'modal-lg',
       body: `
         <p style="font-size:12px;color:var(--text-3);margin-bottom:10px">Klik header kolom di tabel untuk rename cepat.</p>
@@ -624,19 +624,19 @@ const OrderModule = (() => {
               style="background:var(--surface2);color:var(--text-2);cursor:default">
           </div>
         </div>
-        <div class="of-sec" style="color:#6366f1">☀ Breakfast & Shift 1</div>
+        <div class="of-sec" style="color:#6366f1;display:flex;align-items:center;gap:6px">${Icons.use('sun', {size:12})} Breakfast & Shift 1</div>
         <div class="of-nums">
           ${nf('of-bf','Breakfast','var(--warning)')}${nf('of-s1','Shift 1','#6366f1')}${nf('of-sp1','Spare 1','#6366f1')}${nf('of-ot1','OT 1','#6366f1')}${nf('of-snk1','Snack 1','#6366f1')}
         </div>
-        <div class="of-sec" style="color:#10b981">🟢 Shift 2</div>
+        <div class="of-sec" style="color:#10b981;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block"></span> Shift 2</div>
         <div class="of-nums">
           ${nf('of-s2','Shift 2','#10b981')}${nf('of-sp2','Spare 2','#10b981')}${nf('of-ot2','OT 2','#10b981')}${nf('of-snk2','Snack 2','#10b981')}
         </div>
-        <div class="of-sec" style="color:#f59e0b">🟡 Shift 3</div>
+        <div class="of-sec" style="color:#f59e0b;display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block"></span> Shift 3</div>
         <div class="of-nums">
           ${nf('of-s3','Shift 3','#f59e0b')}${nf('of-sp3','Spare 3','#f59e0b')}${nf('of-ot3','OT 3','#f59e0b')}${nf('of-snk3','Snack 3','#f59e0b')}
         </div>
-        <div class="of-sec" style="color:#ec4899">🍱 Snack Berat</div>
+        <div class="of-sec" style="color:#ec4899;display:flex;align-items:center;gap:6px">${Icons.use('package', {size:12})} Snack Berat</div>
         <div class="of-nums">
           ${nf('of-snkb','Snack Berat','#ec4899')}
         </div>`,
@@ -772,7 +772,7 @@ const OrderModule = (() => {
     return `
       <div style="flex:1;min-width:0">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
-                    color:${color};margin-bottom:6px;padding:4px 8px;background:${color}18;border-radius:6px">${label}</div>
+                    color:${color};margin-bottom:6px;padding:4px 8px;background:${color}18;border-radius:6px;display:flex;align-items:center;gap:6px">${label}</div>
         <div style="font-size:11px;color:var(--text-3);margin-bottom:6px">
           ${o.tglOrder} · ${Utils.esc(o.catatan||'—')} · Pelapor: ${Utils.esc(o.pelapor||'—')}
         </div>
@@ -785,7 +785,7 @@ const OrderModule = (() => {
     const mid = 'ord-dup-' + Date.now();
     Modal.open({
       id: mid,
-      title: '⚠ Order Sudah Ada — Perbarui?',
+      title: `${Icons.use('alert-triangle', {size:15, color:'#f59e0b'})} Order Sudah Ada — Perbarui?`,
       size: 'modal-lg',
       body: `
         <div style="padding:10px 0 14px;font-size:13px;color:var(--text-2)">
@@ -793,9 +793,9 @@ const OrderModule = (() => {
           sudah ada. Apakah Anda ingin memperbarui dengan data baru?
         </div>
         <div style="display:flex;gap:16px;align-items:flex-start">
-          ${_orderSummaryHtml(existing, '📋 Order Lama', '#6b7280')}
-          <div style="display:flex;align-items:center;padding-top:28px;color:var(--text-3);font-size:18px">→</div>
-          ${_orderSummaryHtml(newOrder,  '✏ Order Baru', '#6366f1')}
+          ${_orderSummaryHtml(existing, `${Icons.use('clipboard', {size:12})} Order Lama`, '#6b7280')}
+          <div style="display:flex;align-items:center;padding-top:28px;color:var(--text-3);font-size:18px">${Icons.use('chev-right', {size:16})}</div>
+          ${_orderSummaryHtml(newOrder,  `${Icons.use('edit', {size:12})} Order Baru`, '#6366f1')}
         </div>`,
       footer: `
         <button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
