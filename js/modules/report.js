@@ -47,9 +47,37 @@ const ReportModule = (() => {
     const totalMasuk  = kas.filter(r=>r.type==='Kas').reduce((s,r) => s+(r.jumlah||0), 0);
     // Keluar: semua kas rows kecuali type="Kas"
     const totalKeluar = kas.filter(r=>r.type!=='Kas').reduce((s,r) => s+(r.jumlah||0), 0);
-    // Saldo Awal: ambil dari Supabase settings (sync semua device), fallback localStorage
-    const saldoAwal = parseFloat((_cfg && _cfg.saldoAwal) ?? localStorage.getItem('becca_kas_saldo_awal') ?? '0') || 0;
-    const saldo = saldoAwal + totalMasuk - totalKeluar;
+
+    // Saldo Kas Kecil (saat ini) — HARUS pakai rantai saldo-awal-per-bulan yg
+    // sama dgn KasModule._getSaldoAwalForMonth(), bukan cuma
+    // "_saldoAwal global + Σ SEMUA transaksi sejak awal waktu". Kalau admin
+    // pernah koreksi manual Saldo Awal utk bulan tertentu (saldoAwalSnapshots),
+    // formula naif itu mengabaikannya selamanya — laporan ini akan menampilkan
+    // saldo yang BEDA dari yang ditampilkan KasModule sendiri utk bulan yg sama.
+    const saldoAwalGlobal = parseFloat((_cfg && _cfg.saldoAwal) ?? localStorage.getItem('becca_kas_saldo_awal') ?? '0') || 0;
+    const saldoAwalSnapshots = (_cfg && _cfg.saldoAwalSnapshots && typeof _cfg.saldoAwalSnapshots === 'object') ? _cfg.saldoAwalSnapshots : {};
+    const todayYM = new Date().toISOString().slice(0,7);
+    const tglToYM = t => (!t || t.length < 7) ? '' : t.substring(0,7);
+    const byMonthInOut = {};
+    kas.forEach(r => {
+      const ym = tglToYM(r.tgl);
+      if (!ym || ym > todayYM) return;
+      if (!byMonthInOut[ym]) byMonthInOut[ym] = { in: 0, out: 0 };
+      if (r.type === 'Kas') byMonthInOut[ym].in += (r.jumlah||0); else byMonthInOut[ym].out += (r.jumlah||0);
+    });
+    const monthsSet = new Set(Object.keys(byMonthInOut));
+    Object.keys(saldoAwalSnapshots).forEach(ym => { if (ym <= todayYM) monthsSet.add(ym); });
+    monthsSet.add(todayYM);
+    let running = saldoAwalGlobal, saldoAwalBulanIni = saldoAwalGlobal;
+    for (const ym of [...monthsSet].sort()) {
+      const value = (typeof saldoAwalSnapshots[ym] === 'number') ? saldoAwalSnapshots[ym] : running;
+      if (ym === todayYM) { saldoAwalBulanIni = value; break; }
+      const mv = byMonthInOut[ym] || { in: 0, out: 0 };
+      running = value + mv.in - mv.out;
+    }
+    const totalMasukBulanIni  = kas.filter(r => r.type==='Kas'  && tglToYM(r.tgl)===todayYM).reduce((s,r)=>s+(r.jumlah||0),0);
+    const totalKeluarBulanIni = kas.filter(r => r.type!=='Kas' && tglToYM(r.tgl)===todayYM).reduce((s,r)=>s+(r.jumlah||0),0);
+    const saldo = saldoAwalBulanIni + totalMasukBulanIni - totalKeluarBulanIni;
 
     // Pengeluaran per kategori — exclude type="Kas" (itu masuk, bukan keluar)
     const byType = {};
@@ -309,7 +337,14 @@ const ReportModule = (() => {
     const ACTIVE_STATS = ['AKTIF','ACTIVE','Active','Tetap','Kontrak','Percobaan','Harian'];
     const active = employees.filter(e => ACTIVE_STATS.includes(e.status));
     const inactive = employees.filter(e => !ACTIVE_STATS.includes(e.status));
-    const totalGaji   = active.reduce((s,e) => s+(e.gaji||e.gajiPokok||0), 0);
+    // gajiPokok + tunjangan = total gaji (emp.gaji lama/legacy SUDAH termasuk
+    // tunjangan di dalamnya — jangan tambahkan tunjangan lagi kalau gajiPokok
+    // tidak diisi terpisah). Sama dgn formula di employee.js generatePayroll().
+    const totalGaji   = active.reduce((s,e) => {
+      const gajiPokok = e.gajiPokok || e.gaji || 0;
+      const tunjangan = e.gajiPokok ? (e.tunjangan || 0) : 0;
+      return s + gajiPokok + tunjangan;
+    }, 0);
     const totalHutang = active.reduce((s,e) => s+(e.sisaHutang||e.hutang||0), 0);
     const avgGaji = active.length > 0 ? totalGaji / active.length : 0;
 
@@ -676,10 +711,16 @@ const ReportModule = (() => {
       return sum;
     };
     // Payroll estimasi: total gaji aktif × jumlah bulan dalam window (30d=1, 60d=2, 90d=3)
+    // gajiPokok + tunjangan = total gaji (emp.gaji lama/legacy SUDAH termasuk
+    // tunjangan — jangan ditambahkan lagi kalau gajiPokok tidak diisi terpisah).
     const ACTIVE = ['AKTIF','ACTIVE','aktif','active','Aktif','Tetap','Kontrak','Percobaan','Harian'];
     const monthlyPayroll = employees
       .filter(e => ACTIVE.includes(e.status))
-      .reduce((s,e) => s + +(e.gaji || e.gajiPokok || 0), 0);
+      .reduce((s,e) => {
+        const gajiPokok = e.gajiPokok || e.gaji || 0;
+        const tunjangan = e.gajiPokok ? (e.tunjangan || 0) : 0;
+        return s + gajiPokok + tunjangan;
+      }, 0);
 
     const projection = [
       { label: '30 hari', days: 30, end: win30, mult: 1 },
@@ -890,8 +931,7 @@ const ReportModule = (() => {
     const totalAR       = list.reduce((s,c) => s + c.arOutstanding, 0);
     const segCount      = { vip:0, regular:0, atrisk:0, churned:0 };
     list.forEach(c => segCount[c.segment]++);
-    const activeCount   = segCount.vip + segCount.regular;
-    const avgLtv        = activeCount > 0 ? totalLtv / list.length : 0;
+    const avgLtv        = list.length > 0 ? totalLtv / list.length : 0;
     const totalInvoices = list.reduce((s,c)=>s+c.invoiceCount, 0);
 
     // Cache full data (untuk sort & PDF export tanpa fetch ulang)
@@ -953,7 +993,7 @@ const ReportModule = (() => {
             const pct = totalLtv > 0 ? (c.ltv / sortedList[0].ltv * 100) : 0;
             return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
               <span style="font-size:11px;font-weight:700;color:var(--text-3);width:22px;text-align:right">${i+1}.</span>
-              <span style="font-size:13px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${c.name}">${c.name}</span>
+              <span style="font-size:13px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${Utils.esc(c.name)}">${Utils.esc(c.name)}</span>
               ${_segmentBadge(c.segment)}
               <div style="flex:1;max-width:200px;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden">
                 <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#6366f1,#10b981);border-radius:3px"></div>
@@ -1046,9 +1086,10 @@ const ReportModule = (() => {
       const lastColor = c.lastDays <= 30 ? '#10b981' : c.lastDays <= 60 ? '#f59e0b' : '#ef4444';
       const payDaysStr = c.avgPayDays !== null ? `${c.avgPayDays}d` : '—';
       const payColor = c.avgPayDays === null ? 'var(--text-3)' : (c.tempo && c.avgPayDays > c.tempo ? '#ef4444' : '#10b981');
-      return `<tr style="cursor:pointer" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" onclick="ReportModule.openCustomerDetail('${(c.name||'').replace(/'/g,'\\\'')}')" title="Klik untuk detail customer">
+      const nameJs = (c.name||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+      return `<tr style="cursor:pointer" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" onclick="ReportModule.openCustomerDetail('${nameJs}')" title="Klik untuk detail customer">
         <td style="color:var(--text-3)">${i+1}</td>
-        <td style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;color:var(--primary-h)" title="${c.name}">${c.name}</td>
+        <td style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;color:var(--primary-h)" title="${Utils.esc(c.name)}">${Utils.esc(c.name)}</td>
         <td>${_segmentBadge(c.segment)}</td>
         <td class="num" style="font-family:var(--font-mono)">${c.invoiceCount}<div style="font-size:9px;color:var(--text-3)">(${c.paidCount} paid)</div></td>
         <td class="num" style="font-family:var(--font-mono);font-weight:700;color:#10b981">${Utils.formatRupiah(c.ltv, true)}</td>
@@ -1150,17 +1191,17 @@ const ReportModule = (() => {
 
     Modal.open({
       id: mid,
-      title: `📊 Detail Customer: ${customerName}`,
+      title: `📊 Detail Customer: ${Utils.esc(customerName)}`,
       size: 'modal-lg',
       body: `
         <!-- Master info -->
         <div style="background:var(--surface2);padding:12px 14px;border-radius:var(--r-md);margin-bottom:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;font-size:12px">
           <div><div style="font-size:10px;color:var(--text-3)">SEGMENT</div><div style="margin-top:2px">${_segmentBadge(c.segment)}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3)">PIC</div><div style="font-weight:600;margin-top:2px">${master?.pic || '—'}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3)">No. HP</div><div style="font-family:var(--font-mono);font-size:11px;margin-top:2px">${master?.noHp || '—'}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3)">JENIS</div><div style="margin-top:2px">${master?.jenisPelayanan || '—'}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3)">PIC</div><div style="font-weight:600;margin-top:2px">${Utils.esc(master?.pic || '—')}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3)">No. HP</div><div style="font-family:var(--font-mono);font-size:11px;margin-top:2px">${Utils.esc(master?.noHp || '—')}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3)">JENIS</div><div style="margin-top:2px">${Utils.esc(master?.jenisPelayanan || '—')}</div></div>
           <div><div style="font-size:10px;color:var(--text-3)">TEMPO</div><div style="font-weight:600;margin-top:2px">${c.tempo ? c.tempo+' hari' : '—'}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3)">KOTA</div><div style="margin-top:2px">${master?.kota || '—'}</div></div>
+          <div><div style="font-size:10px;color:var(--text-3)">KOTA</div><div style="margin-top:2px">${Utils.esc(master?.kota || '—')}</div></div>
         </div>
 
         <!-- KPI cards -->
@@ -1213,7 +1254,10 @@ const ReportModule = (() => {
         </div>
       `,
       footer: `
-        ${master?.noHp ? `<button class="btn btn-ghost btn-sm" onclick="Utils.waShare('${master.noHp}','Halo ${master.pic||''} - ${customerName},')" title="Buka WhatsApp ke PIC">📱 WA PIC</button>` : ''}
+        ${master?.noHp ? (() => {
+          const jsEsc = s => String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+          return `<button class="btn btn-ghost btn-sm" onclick="Utils.waShare('${jsEsc(master.noHp)}','Halo ${jsEsc(master.pic||'')} - ${jsEsc(customerName)},')" title="Buka WhatsApp ke PIC">📱 WA PIC</button>`;
+        })() : ''}
         <button class="btn btn-ghost btn-sm" onclick="Modal.close('${mid}');App.navigate('invoice')">Lihat semua invoice →</button>
         <button class="btn btn-primary btn-sm" onclick="Modal.close('${mid}')">Tutup</button>
       `,
@@ -1234,7 +1278,7 @@ const ReportModule = (() => {
       const segColor = { vip:'#10b981', regular:'#6366f1', atrisk:'#f59e0b', churned:'#dc2626' }[c.segment] || '#666';
       return `<tr>
         <td style="text-align:right">${i+1}</td>
-        <td>${c.name}</td>
+        <td>${Utils.esc(c.name)}</td>
         <td><span style="display:inline-block;padding:2px 6px;border-radius:3px;background:${segColor}20;color:${segColor};font-size:9px;font-weight:700">${segLabel}</span></td>
         <td style="text-align:right">${c.invoiceCount} (${c.paidCount} paid)</td>
         <td style="text-align:right;font-weight:700;color:#16a34a">${fmtRp(c.ltv, true)}</td>

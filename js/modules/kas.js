@@ -2757,9 +2757,17 @@ const KasModule = (() => {
       // Kas keluar = semua kas kecuali type="Kas"
       const totalKeluar = _kas.filter(r=>r.type!=='Kas').reduce((s,r) => s + (r.jumlah||0), 0);
 
-      // Balance = Saldo Awal + Kas Masuk - Total Keluar
-      const saldoAwal = _saldoAwal;
-      const balance   = saldoAwal + totalMasuk - totalKeluar;
+      // Balance = saldo awal bulan ini (sudah cascade dari snapshot manual bulan
+      // manapun via _getSaldoAwalForMonth) + Σ masuk/keluar BULAN INI saja.
+      // BUKAN _saldoAwal (baseline global) + Σ SEMUA transaksi sejak awal waktu —
+      // itu bug lama yang mengabaikan koreksi manual Saldo Awal per-bulan (lihat
+      // _getSaldoAwalForMonth), sehingga Balance di sini bisa beda dari laporan
+      // bulanan utk bulan yang sama.
+      const todayYM        = new Date().toISOString().slice(0,7);
+      const saldoAwalBulan = _getSaldoAwalForMonth(todayYM).value;
+      const totalMasukBulan  = _kas.filter(r=>r.type==='Kas'  && _tglToYM(r.tgl)===todayYM).reduce((s,r)=>s+(r.jumlah||0),0);
+      const totalKeluarBulan = _kas.filter(r=>r.type!=='Kas' && _tglToYM(r.tgl)===todayYM).reduce((s,r)=>s+(r.jumlah||0),0);
+      const balance   = saldoAwalBulan + totalMasukBulan - totalKeluarBulan;
       const balanceColor = balance >= 0 ? 'var(--success)' : 'var(--danger)';
       
       const cards = [

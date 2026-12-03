@@ -223,7 +223,7 @@ const DeliveryModule = (() => {
                   ${Object.entries(drivers).map(([drv,items])=>`<div style="margin-bottom:2px">
                     <div style="font-size:8px;font-weight:700;color:var(--text-3);padding:1px 0;display:flex;align-items:center;gap:3px;overflow:hidden">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="8" height="8" style="flex-shrink:0"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${drv}</span>
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${Utils.esc(drv)}</span>
                     </div>
                     ${items.map(e=>_renderCard(e,canEdit,cmap)).join('')}
                   </div>`).join('')}
@@ -258,13 +258,13 @@ const DeliveryModule = (() => {
       style="background:${bg};border:1px solid ${bdr};border-radius:var(--r-sm);padding:var(--s2) var(--s3);margin-bottom:4px;cursor:${canEdit?'pointer':'default'};transition:all var(--t-fast)"
       onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
       <div style="display:flex;align-items:center;gap:4px;margin-bottom:2px">
-        <div style="font-size:11px;font-weight:700;color:var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${_custShort(entry.customerName)}</div>
+        <div style="font-size:11px;font-weight:700;color:var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${Utils.esc(_custShort(entry.customerName))}</div>
         <span onclick="event.stopPropagation();DeliveryModule.cycleStatus('${entry.id}')"
           title="Klik untuk ganti status"
           style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:var(--r-full);background:${st.bg};color:${st.color};cursor:pointer;flex-shrink:0;border:1px solid ${st.color}40;white-space:nowrap">${st.label} ›</span>
       </div>
       ${(entry.picNames||[]).length?`<div style="display:flex;flex-wrap:wrap;gap:2px;margin-top:1px">
-        ${(entry.picNames||[]).map(name=>`<span style="font-size:8px;font-weight:600;padding:0 4px;border-radius:var(--r-full);background:${conflict?'var(--danger-bg)':'rgba(148,163,184,.12)'};color:${conflict?'var(--danger)':'var(--text-2)'}">${name}</span>`).join('')}
+        ${(entry.picNames||[]).map(name=>`<span style="font-size:8px;font-weight:600;padding:0 4px;border-radius:var(--r-full);background:${conflict?'var(--danger-bg)':'rgba(148,163,184,.12)'};color:${conflict?'var(--danger)':'var(--text-2)'}">${Utils.esc(name)}</span>`).join('')}
         ${conflict?'<span style="font-size:9px;color:var(--danger)">\u26a0</span>':''}
       </div>`:''}
       ${(entry.paxMakanan||entry.paxSnack||entry.totalPax)?`<div style="font-size:9px;color:var(--text-3)">${(entry.paxMakanan!=null&&entry.paxSnack!=null)?`Mkn ${entry.paxMakanan} \u00b7 Snk ${entry.paxSnack}`:`${entry.totalPax} pax`}${entry.deliveryTime?' \u00b7 '+entry.deliveryTime:''}</div>`:''}
@@ -301,12 +301,12 @@ const DeliveryModule = (() => {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Customer <span class="req">*</span></label>
-            <input type="text" id="dlv-customer" class="form-control" placeholder="Klik atau ketik untuk cari..." value="${existing?.customerName||''}" autocomplete="off">
+            <input type="text" id="dlv-customer" class="form-control" placeholder="Klik atau ketik untuk cari..." value="${Utils.esc(existing?.customerName||'')}" autocomplete="off">
             <div style="font-size:10px;color:var(--text-3);margin-top:2px">${custOpts.length} customer</div>
           </div>
           <div class="form-group">
             <label class="form-label">Driver</label>
-            <input type="text" id="dlv-driver" class="form-control" placeholder="Klik atau ketik untuk cari..." value="${existing?.driverName||''}" autocomplete="off">
+            <input type="text" id="dlv-driver" class="form-control" placeholder="Klik atau ketik untuk cari..." value="${Utils.esc(existing?.driverName||'')}" autocomplete="off">
           </div>
         </div>
         <div class="form-group">
@@ -318,9 +318,9 @@ const DeliveryModule = (() => {
               const bColor = cnt>=3?'var(--danger)':cnt>=2?'var(--warning)':'var(--info)';
               const bBg = cnt>=3?'var(--danger-bg)':cnt>=2?'var(--warning-bg)':'var(--info-bg)';
               const badge = cnt?`<span style="font-size:9px;font-weight:700;padding:0 6px;border-radius:var(--r-full);background:${bBg};color:${bColor};margin-left:auto;flex-shrink:0">${cnt}x</span>`:'';
-              return `<label class="form-check dlv-pic-item" style="padding:5px var(--s2);display:flex;align-items:center;border-radius:var(--r-sm);cursor:pointer" data-name="${(e.nama||'').toLowerCase()}">
-                <input type="checkbox" value="${e.id}" data-nama="${e.nama}" ${selPics.includes(e.id)?'checked':''} style="accent-color:var(--primary);width:16px;height:16px;cursor:pointer;flex-shrink:0">
-                <span style="flex:1;margin-left:var(--s2);font-size:13px">${e.nama}${e.jabatan?` <span style="color:var(--text-3);font-size:11px">\u00b7 ${e.jabatan}</span>`:''}</span>
+              return `<label class="form-check dlv-pic-item" style="padding:5px var(--s2);display:flex;align-items:center;border-radius:var(--r-sm);cursor:pointer" data-name="${Utils.esc((e.nama||'').toLowerCase())}">
+                <input type="checkbox" value="${e.id}" data-nama="${Utils.esc(e.nama)}" ${selPics.includes(e.id)?'checked':''} style="accent-color:var(--primary);width:16px;height:16px;cursor:pointer;flex-shrink:0">
+                <span style="flex:1;margin-left:var(--s2);font-size:13px">${Utils.esc(e.nama)}${e.jabatan?` <span style="color:var(--text-3);font-size:11px">\u00b7 ${Utils.esc(e.jabatan)}</span>`:''}</span>
                 ${badge}
               </label>`;}).join('')}
           </div>
@@ -354,7 +354,7 @@ const DeliveryModule = (() => {
           </div>
         </div>
         <div class="form-group"><label class="form-label">Catatan</label>
-          <textarea id="dlv-notes" class="form-control" rows="2" placeholder="Opsional...">${existing?.notes||''}</textarea>
+          <textarea id="dlv-notes" class="form-control" rows="2" placeholder="Opsional...">${Utils.esc(existing?.notes||'')}</textarea>
         </div>`,
       footer: `${existing?`<button class="btn btn-danger" onclick="DeliveryModule.deleteEntry('${entryId}','${mid}')">Hapus</button>`:''}<div style="flex:1"></div>
         <button class="btn btn-ghost" onclick="Modal.close('${mid}')">Batal</button>
@@ -427,7 +427,8 @@ const DeliveryModule = (() => {
 
   /* ═══ DELETE ═══ */
   async function deleteEntry(entryId, modalId) {
-    if (!confirm('Hapus delivery ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Delivery', message: 'Hapus delivery ini?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     const sc = _currentSchedule(); if(!sc) return;
     sc.entries = (sc.entries||[]).filter(e=>e.id!==entryId);
     try { await DB.saveDeliverySchedule(sc); Notify.success('Dihapus'); } catch { Notify.error('Gagal'); }
@@ -485,7 +486,8 @@ const DeliveryModule = (() => {
   async function resetWeek() {
     const sc = _currentSchedule();
     if (!sc || !(sc.entries||[]).length) { Notify.info('Tidak ada jadwal untuk direset'); return; }
-    if (!confirm('Hapus SEMUA jadwal delivery minggu ini? (' + sc.entries.length + ' entry)')) return;
+    const ok = await Modal.confirm({ title: 'Reset Jadwal Minggu Ini', message: 'Hapus SEMUA jadwal delivery minggu ini? (' + sc.entries.length + ' entry)', danger: true, confirmText: 'Hapus Semua' });
+    if (!ok) return;
     sc.entries = [];
     try { await DB.saveDeliverySchedule(sc); Notify.success('Jadwal minggu ini direset'); } catch(e) { Notify.error('Gagal: '+e.message); }
     _renderWeekGrid();
@@ -592,7 +594,7 @@ const DeliveryModule = (() => {
           <tbody>
             ${drvRows.length ? drvRows.map(([name,d],i)=>`<tr>
               <td style="color:var(--text-3)">${i+1}</td>
-              <td style="font-weight:600">${name}</td>
+              <td style="font-weight:600">${Utils.esc(name)}</td>
               <td class="num"><span style="font-family:var(--font-mono);font-weight:700">${d.trips}</span></td>
               <td class="num">${d.customers.size}</td>
               <td class="num" style="font-family:var(--font-mono)">${d.pax.toLocaleString('id')}</td>
@@ -610,7 +612,7 @@ const DeliveryModule = (() => {
           <tbody>
             ${picRows.length ? picRows.map(([name,d],i)=>`<tr>
               <td style="color:var(--text-3)">${i+1}</td>
-              <td style="font-weight:600">${name}</td>
+              <td style="font-weight:600">${Utils.esc(name)}</td>
               <td class="num"><span style="font-family:var(--font-mono);font-weight:700">${d.trips}</span></td>
               <td class="num">${d.customers.size}</td>
               <td class="num" style="font-family:var(--font-mono)">${d.pax.toLocaleString('id')}</td>
@@ -636,7 +638,7 @@ const DeliveryModule = (() => {
       findings.push({
         severity: 'medium', icon: '🚛',
         title: `${unassigned.length} pengantaran belum assign driver`,
-        desc: `Total <strong>${totalPax} pax</strong> belum ada driver. Customer: ${[...new Set(unassigned.map(e=>e.customerName).filter(Boolean))].slice(0,5).join(', ')}${unassigned.length>5?'...':''}.`,
+        desc: `Total <strong>${totalPax} pax</strong> belum ada driver. Customer: ${Utils.esc([...new Set(unassigned.map(e=>e.customerName).filter(Boolean))].slice(0,5).join(', '))}${unassigned.length>5?'...':''}.`,
       });
     }
 
@@ -649,8 +651,8 @@ const DeliveryModule = (() => {
       pastDueNotDelivered.slice(0, 5).forEach(e => {
         findings.push({
           severity: 'high', icon: '⚠',
-          title: `Pengantaran lewat tanggal: ${e.customerName||'-'}`,
-          desc: `Tanggal <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong> sudah lewat, status masih "${e.status||'pending'}". Total <strong>${e.totalPax||0} pax</strong>. Cek apakah sudah delivered tapi belum di-mark, atau memang gagal.`,
+          title: `Pengantaran lewat tanggal: ${Utils.esc(e.customerName||'-')}`,
+          desc: `Tanggal <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong> sudah lewat, status masih "${Utils.esc(e.status||'pending')}". Total <strong>${e.totalPax||0} pax</strong>. Cek apakah sudah delivered tapi belum di-mark, atau memang gagal.`,
         });
       });
       if (pastDueNotDelivered.length > 5) {
@@ -669,7 +671,7 @@ const DeliveryModule = (() => {
       if (rate < 60) {
         findings.push({
           severity: 'medium', icon: '📉',
-          title: `Driver completion rate rendah: ${drvName}`,
+          title: `Driver completion rate rendah: ${Utils.esc(drvName)}`,
           desc: `Hanya <strong>${stats.delivered} dari ${stats.trips}</strong> (${rate.toFixed(0)}%) trip terselesaikan. Cek koordinasi atau kondisi driver.`,
         });
       }
@@ -690,8 +692,8 @@ const DeliveryModule = (() => {
         if (mean > 0 && e.totalPax > mean * 3) {
           findings.push({
             severity: 'medium', icon: '🔢',
-            title: `Pax tidak wajar: ${cust}`,
-            desc: `Pengantaran <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong>: <strong>${e.totalPax} pax</strong> — biasanya ${cust} rata-rata <strong>${Math.round(mean)} pax</strong>. Kemungkinan typo input atau order spesial.`,
+            title: `Pax tidak wajar: ${Utils.esc(cust)}`,
+            desc: `Pengantaran <strong>${(e.tgl||'').split('-').reverse().join('-')}</strong>: <strong>${e.totalPax} pax</strong> — biasanya ${Utils.esc(cust)} rata-rata <strong>${Math.round(mean)} pax</strong>. Kemungkinan typo input atau order spesial.`,
           });
         }
       });
@@ -828,7 +830,7 @@ const DeliveryModule = (() => {
             <label class="form-label">Pilih Driver</label>
             <select id="trk-driver" class="form-control" ${isActive?'disabled':''}>
               <option value="">— Pilih Driver —</option>
-              ${driverList.map(e=>`<option value="${e.id}" ${_trackingDriverId===e.id?'selected':''}>${e.nama}${e.jabatan?' \u00b7 '+e.jabatan:''}</option>`).join('')}
+              ${driverList.map(e=>`<option value="${e.id}" ${_trackingDriverId===e.id?'selected':''}>${Utils.esc(e.nama)}${e.jabatan?' \u00b7 '+Utils.esc(e.jabatan):''}</option>`).join('')}
             </select>
           </div>
           ${isActive
@@ -837,7 +839,7 @@ const DeliveryModule = (() => {
                 Stop Tracking</button>
               <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--success);font-weight:600">
                 <span style="width:8px;height:8px;border-radius:50%;background:var(--success);animation:pulse 1.5s infinite"></span>
-                Aktif — ${activeDrv?.nama||''}</span>`
+                Aktif — ${Utils.esc(activeDrv?.nama||'')}</span>`
             :`<button class="btn btn-primary" onclick="DeliveryModule.startTracking(document.getElementById('trk-driver').value)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 Start Tracking</button>`}
@@ -859,7 +861,7 @@ const DeliveryModule = (() => {
             return `<div style="display:flex;align-items:center;gap:var(--s3);padding:var(--s2) 0;border-bottom:1px solid var(--border)">
               <span style="width:12px;height:12px;border-radius:50%;background:${dotColor};flex-shrink:0"></span>
               <div style="flex:1">
-                <div style="font-size:13px;font-weight:600;color:var(--heading)">${cp.nama} <span style="font-size:10px;color:var(--text-3);font-weight:400">${cp.type}</span></div>
+                <div style="font-size:13px;font-weight:600;color:var(--heading)">${Utils.esc(cp.nama)} <span style="font-size:10px;color:var(--text-3);font-weight:400">${Utils.esc(cp.type)}</span></div>
                 <a href="https://www.google.com/maps?q=${cp.lat},${cp.lng}" target="_blank" style="font-size:10px;color:var(--primary-h)">${cp.lat.toFixed(5)}, ${cp.lng.toFixed(5)}</a>
               </div>
               ${visited?`<span style="font-size:11px;color:var(--success);font-weight:600">\u2713 ${new Date(visited.timestamp).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span>`
@@ -881,7 +883,7 @@ const DeliveryModule = (() => {
               return `<tr>
                 <td style="white-space:nowrap;font-family:var(--font-mono);font-size:12px">${new Date(l.timestamp).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
                 <td><a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" style="font-size:11px">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</a></td>
-                <td>${l.nearestName||'-'}</td>
+                <td>${Utils.esc(l.nearestName||'-')}</td>
                 <td class="num" style="font-family:var(--font-mono)">${l.distanceM!=null?(l.distanceM<1000?l.distanceM+'m':(l.distanceM/1000).toFixed(1)+'km'):'-'}</td>
                 <td><span style="font-size:11px;font-weight:600;color:${stColor}">${stLabel}</span></td>
               </tr>`;}).join(''):'<tr><td colspan="5" style="text-align:center;padding:var(--s6);color:var(--text-3)">Belum ada log tracking</td></tr>'}
@@ -902,10 +904,10 @@ const DeliveryModule = (() => {
           <thead><tr><th>Nama</th><th>Lat</th><th>Lng</th><th>Tipe</th><th>Maps</th><th></th></tr></thead>
           <tbody>
             ${_checkpoints.map(cp=>`<tr>
-              <td style="font-weight:600">${cp.nama}</td>
+              <td style="font-weight:600">${Utils.esc(cp.nama)}</td>
               <td style="font-family:var(--font-mono);font-size:11px">${cp.lat?.toFixed(5)||'-'}</td>
               <td style="font-family:var(--font-mono);font-size:11px">${cp.lng?.toFixed(5)||'-'}</td>
-              <td><span class="badge ${cp.type==='bps'?'badge-info':cp.type==='customer'?'badge-primary':'badge-warning'}">${cp.type}</span></td>
+              <td><span class="badge ${cp.type==='bps'?'badge-info':cp.type==='customer'?'badge-primary':'badge-warning'}">${Utils.esc(cp.type)}</span></td>
               <td><a href="https://www.google.com/maps?q=${cp.lat},${cp.lng}" target="_blank" style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--primary-h)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>Maps</a></td>
               <td>${cp.type==='custom'?`<button class="btn-icon" style="color:var(--danger)" onclick="DeliveryModule.deleteCheckpoint('${cp.id}','${mid}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button>`:''}</td>
             </tr>`).join('')}
@@ -938,7 +940,8 @@ const DeliveryModule = (() => {
   }
 
   async function deleteCheckpoint(id,modalId) {
-    if(!confirm('Hapus checkpoint ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Checkpoint', message: 'Hapus checkpoint ini?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     await DB.deleteDeliveryCheckpoint(id);
     Notify.success('Checkpoint dihapus');
     Modal.close(modalId);

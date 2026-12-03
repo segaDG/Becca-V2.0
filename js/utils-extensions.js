@@ -568,14 +568,15 @@ Object.assign(Utils, {
       const ms = q.trim() ? _matches(q) : entries;
       if (!ms.length) { _hide(); return; }
       activeIdx = 0;
-      drop.innerHTML = ms.map((m, i) =>
-        `<div class="bcc-i" data-i="${i}" style="padding:6px 10px;cursor:pointer;border-radius:6px;` +
+      drop.innerHTML = ms.map((m, i) => {
+        const safeLabel = Utils.esc(m.label);
+        return `<div class="bcc-i" data-i="${i}" style="padding:6px 10px;cursor:pointer;border-radius:6px;` +
         `font-size:11px;font-weight:600;line-height:1.4;` +
         `color:${i === 0 ? '#a5b4fc' : 'var(--text,#e2e8f0)'};` +
-        `background:${i === 0 ? 'rgba(99,102,241,.22)' : 'transparent'}">${q.trim() ? _hl(q.trim(), m.label) : m.label}` +
+        `background:${i === 0 ? 'rgba(99,102,241,.22)' : 'transparent'}">${q.trim() ? _hl(q.trim(), safeLabel) : safeLabel}` +
         (freq[m.value] > 1 ? `<span style="float:right;font-size:10px;font-weight:400;color:var(--text-3,#64748b);margin-left:8px">${freq[m.value]}×</span>` : '') +
-        `</div>`
-      ).join('');
+        `</div>`;
+      }).join('');
       drop.style.visibility = 'hidden';
       drop.style.display    = 'block';
       _pos();
