@@ -352,10 +352,16 @@ const PersonalModule = (() => {
   async function _archiveNote(noteId) {
     const n = _notes.find(x=>x.id===noteId);
     if (!n) return;
+    const _prevArchived = n.archived, _prevUpdatedAt = n.updatedAt;
     n.archived = true; n.updatedAt = new Date().toISOString();
-    await DB.savePersonalNote(n).catch(()=>{});
-    _notes = _notes.filter(x=>x.id!==noteId);
-    Notify.success('Catatan diarsipkan');
+    try {
+      await DB.savePersonalNote(n);
+      _notes = _notes.filter(x=>x.id!==noteId);
+      Notify.success('Catatan diarsipkan');
+    } catch(e) {
+      n.archived = _prevArchived; n.updatedAt = _prevUpdatedAt;
+      Notify.error('Gagal mengarsipkan catatan', 'Coba lagi.');
+    }
     _renderNotes();
   }
 
@@ -379,14 +385,14 @@ const PersonalModule = (() => {
         <button type="button" class="btn btn-ghost btn-sm" onclick="PersonalModule._addTodoRow()">+ Tambah Item</button>
       </div>` : `
       <div class="form-group"><label class="form-label">Isi</label>
-        <textarea id="note-content" class="form-control" rows="8" placeholder="Tulis catatan...">${existing?.content||''}</textarea>
+        <textarea id="note-content" class="form-control" rows="8" placeholder="Tulis catatan...">${_esc(existing?.content||'')}</textarea>
       </div>`;
 
     Modal.open({ id:mid, title:existing?'Edit '+(isTodo?'To-Do':'Catatan'):(isTodo?'To-Do List Baru':'Catatan Baru'), size:'modal-lg',
       body:`
         <input type="hidden" id="note-type" value="${type}">
         <div class="form-group"><label class="form-label">Judul</label>
-          <input id="note-title" class="form-control" value="${existing?.title||''}" placeholder="${isTodo?'Nama to-do list...':'Judul catatan...'}">
+          <input id="note-title" class="form-control" value="${_esc(existing?.title||'')}" placeholder="${isTodo?'Nama to-do list...':'Judul catatan...'}">
         </div>
         ${todoListHTML}
         <div class="form-group"><label class="form-label">Reminder (opsional)</label>
@@ -449,7 +455,8 @@ const PersonalModule = (() => {
   }
 
   async function deleteNote(noteId, modalId) {
-    if (!confirm('Hapus catatan ini?')) return;
+    const ok = await Modal.confirm({ title: 'Hapus Catatan', message: 'Hapus catatan ini?', danger: true, confirmText: 'Hapus' });
+    if (!ok) return;
     try { await DB.deletePersonalNote(noteId); _notes=_notes.filter(n=>n.id!==noteId); Notify.success('Dihapus'); } catch { Notify.error('Gagal'); }
     if (modalId) Modal.close(modalId);
     _renderNotes();
@@ -565,7 +572,7 @@ const PersonalModule = (() => {
         <textarea id="floating-note-content" placeholder="Tulis catatan..." style="flex:1;border:none;background:transparent;padding:4px 14px 12px;font-size:12px;color:${c.text};outline:none;resize:none;font-family:var(--font);line-height:1.6">${_esc(note.content)}</textarea>`;
     } else {
       body = `<div style="padding:10px 14px;flex:1;overflow-y:auto;cursor:pointer" ondblclick="PersonalModule._floatEnterEdit()">
-        <div style="font-size:14px;font-weight:700;margin-bottom:6px">${note.title||'Tanpa judul'}</div>
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">${_esc(note.title)||'Tanpa judul'}</div>
         <div style="font-size:12px;line-height:1.6;white-space:pre-wrap">${_esc(note.content)||'(double-click untuk edit)'}</div>
       </div>`;
     }
@@ -583,7 +590,7 @@ const PersonalModule = (() => {
 
     div.innerHTML = `
       <div id="floating-note-header" style="padding:7px 12px;cursor:move;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;user-select:none">
-        <span style="font-size:11px;font-weight:700">${isTodo?'\u2611 TO-DO':'\ud83d\udcdd Note'} ${(note.title||'').slice(0,18)}</span>
+        <span style="font-size:11px;font-weight:700">${isTodo?'\u2611 TO-DO':'\ud83d\udcdd Note'} ${_esc((note.title||'').slice(0,18))}</span>
         <div style="display:flex;gap:6px;align-items:center">
           ${hBtns}
           <button onclick="PersonalModule.toggleFloating()" style="background:none;border:none;cursor:pointer;color:${c.text};font-size:14px;opacity:.4">\u00d7</button>
