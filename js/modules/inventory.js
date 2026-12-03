@@ -2620,7 +2620,7 @@ const InventoryModule = (() => {
         size: '',
         body: `
           <div class="confirm-dialog">
-            <div class="confirm-icon warning">🙈</div>
+            <div class="confirm-icon warning">${Icons.use('alert-triangle',{size:24,color:'#f59e0b'})}</div>
             <div class="confirm-title">Sembunyikan dari Stok Menipis?</div>
             <p class="confirm-desc">Barang <strong>${Utils.esc(itemNama)}</strong> tidak akan muncul lagi di daftar Stok Menipis sampai ditampilkan ulang lewat tombol "Tampilkan yang di-hide".</p>
             <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;cursor:pointer;text-align:left">
@@ -2783,7 +2783,7 @@ const InventoryModule = (() => {
             class="form-control form-control-sm" onchange="InventoryModule._setAlertMinUsage(this.value)" title="Sembunyikan barang yang pemakaian hariannya di bawah angka ini">
         </label>
         ${hiddenCount > 0 ? `<button class="btn btn-ghost btn-sm" onclick="InventoryModule._toggleAlertShowHidden()">
-          ${_alertShowHidden ? '🙈 Sembunyikan yang di-hide ('+hiddenCount+')' : '👁 Tampilkan yang di-hide ('+hiddenCount+')'}
+          ${_alertShowHidden ? 'Sembunyikan yang di-hide ('+hiddenCount+')' : 'Tampilkan yang di-hide ('+hiddenCount+')'}
         </button>` : ''}
         <span class="text-muted text-small" style="margin-left:auto">${rows.length} dari ${lowAll.length} barang</span>
       </div>
@@ -2824,7 +2824,7 @@ const InventoryModule = (() => {
                         Restock
                       </button>
                       <button class="btn-icon" title="${isHidden?'Tampilkan lagi di Stok Menipis':'Jangan tampilkan barang ini lagi di Stok Menipis'}" onclick="InventoryModule._toggleRestockHide('${item.id}')">
-                        ${isHidden ? '👁' : '✕'}
+                        ${isHidden ? Icons.use('eye',{size:13}) : Icons.use('eye-off',{size:13})}
                       </button>
                     </td>` : ''}
                 </tr>`;

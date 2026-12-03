@@ -1723,7 +1723,7 @@ else { window.SettingsModule = (() => {
             </div>
 
             <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--s4)">
-              <div style="font-size:13px;font-weight:600;margin-bottom:4px">💰 Kas Kecil</div>
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px">Kas Kecil</div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:var(--s3)">
                 Semua transaksi kas kecil.
               </div>
