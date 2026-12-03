@@ -275,10 +275,10 @@ const DailyOrderModule = (() => {
         <!-- Tabs -->
         <div style="display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:var(--s4)">
           ${[
-            {id:'form',     label:'📋 Form Produksi'},
-            {id:'analysis', label:'📊 Data Analysis'},
-            {id:'selisih',  label:'⚖️ Cek Selisih'},
-            {id:'summary',  label:'📅 Summary'},
+            {id:'form',     label:`${Icons.use('clipboard',{size:12})} Form Produksi`},
+            {id:'analysis', label:`${Icons.use('bar-chart',{size:12})} Data Analysis`},
+            {id:'selisih',  label:'Cek Selisih'},
+            {id:'summary',  label:`${Icons.use('calendar',{size:12})} Summary`},
           ].map(t => `
             <button onclick="DailyOrderModule.setView('${t.id}')"
               style="flex:1;padding:8px 4px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;

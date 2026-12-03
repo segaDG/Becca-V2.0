@@ -70,13 +70,6 @@ const DashboardModule = (() => {
         .stat-card.sc-amber::before{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
         .stat-card.sc-cyan::before{background:linear-gradient(90deg,#06b6d4,#22d3ee)}
         .stat-arrow{position:absolute;top:var(--s4);right:var(--s4);opacity:0;transform:translateX(-4px);transition:all .2s;color:var(--text-3)}
-        .stat-icon-wrap{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:var(--s3)}
-        .sc-green .stat-icon-wrap{background:rgba(16,185,129,.12)}
-        .sc-red .stat-icon-wrap{background:rgba(239,68,68,.12)}
-        .sc-blue .stat-icon-wrap{background:rgba(59,130,246,.12)}
-        .sc-purple .stat-icon-wrap{background:rgba(99,102,241,.12)}
-        .sc-amber .stat-icon-wrap{background:rgba(245,158,11,.12)}
-        .sc-cyan .stat-icon-wrap{background:rgba(6,182,212,.12)}
         .stat-label{font-size:11px;color:var(--text-2);font-weight:500;margin-bottom:4px}
         .stat-value{font-size:22px;font-weight:800;font-family:var(--font-mono);letter-spacing:-.01em}
       </style>
@@ -219,7 +212,6 @@ const DashboardModule = (() => {
           const cc = _wColor[w.id] || 'sc-purple';
           return `<div class="stat-card ${cc}" onclick="App.navigate('${w.nav}')">
             <div class="stat-arrow">${arrowSVG}</div>
-            <div class="stat-icon-wrap">${w.icon}</div>
             <div class="stat-label">${w.label}</div>
             <div class="stat-value" style="color:${v.c}">${v.v}</div>
           </div>`;
@@ -284,16 +276,13 @@ const DashboardModule = (() => {
     window._dashChurnAtRisk = atRisk;
     window._dashChurnChurned = churned;
 
-    const card = (title, color, icon, list, listKey) => {
+    const card = (title, color, list, listKey) => {
       if (!list.length) return '';
       return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)">
-          <div style="display:flex;align-items:center;gap:10px">
-            <div style="width:32px;height:32px;border-radius:8px;background:${color}15;display:flex;align-items:center;justify-content:center;font-size:15px">${icon}</div>
-            <div>
-              <div style="font-size:14px;font-weight:700">${title}</div>
-              <div style="font-size:11px;color:var(--text-3)">${list.length} customer</div>
-            </div>
+          <div>
+            <div style="font-size:14px;font-weight:700">${title}</div>
+            <div style="font-size:11px;color:var(--text-3)">${list.length} customer</div>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="App.navigate('customer')">Lihat →</button>
         </div>
@@ -322,8 +311,8 @@ const DashboardModule = (() => {
     };
 
     return `<div class="dash-grid dash-grid-2col" style="margin-top:var(--s5)">
-      ${card('⚠️ At Risk · 30-60 hari', '#f59e0b', '⚠️', atRisk, 'atRisk')}
-      ${card('💤 Churned · >60 hari', '#ef4444', '💤', churned, 'churned')}
+      ${card('At Risk · 30-60 hari', '#f59e0b', atRisk, 'atRisk')}
+      ${card('Churned · >60 hari', '#ef4444', churned, 'churned')}
     </div>`;
   }
 
@@ -424,12 +413,9 @@ const DashboardModule = (() => {
     return `
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);margin-top:var(--s4);box-shadow:0 1px 4px rgba(0,0,0,.06)">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-          <div style="display:flex;align-items:center;gap:10px">
-            <div style="width:36px;height:36px;border-radius:10px;background:rgba(99,102,241,.12);display:flex;align-items:center;justify-content:center;font-size:18px">👥</div>
-            <div>
-              <div style="font-size:14px;font-weight:700;color:var(--text)">Customer Growth</div>
-              <div style="font-size:11px;color:var(--text-3)">Aktif = punya invoice ≤60 hari</div>
-            </div>
+          <div>
+            <div style="font-size:14px;font-weight:700;color:var(--text)">Customer Growth</div>
+            <div style="font-size:11px;color:var(--text-3)">Aktif = punya invoice ≤60 hari</div>
           </div>
           <button onclick="App.navigate('customer')" style="padding:5px 10px;font-size:11px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text-3);cursor:pointer">Lihat semua →</button>
         </div>
@@ -478,7 +464,7 @@ const DashboardModule = (() => {
 
         ${topByLtv.length ? `
           <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)">
-            <div style="font-size:10px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">🏆 Top by Revenue (LTV)</div>
+            <div style="font-size:10px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Top by Revenue (LTV)</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               ${topByLtv.map((c, i) => `
                 <div style="padding:6px 10px;background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(139,92,246,.08));border:1px solid rgba(99,102,241,.2);border-radius:6px;font-size:11px">
@@ -601,7 +587,7 @@ const DashboardModule = (() => {
     return `<div class="card" style="margin-bottom:var(--s4)">
       <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <div>
-          <div class="card-title">📊 Kas Bulanan</div>
+          <div class="card-title">Kas Bulanan</div>
           <div style="font-size:10px;color:var(--text-3);margin-top:2px;font-style:italic">Klik bar untuk drill-down ke transaksi bulan itu</div>
         </div>
         <div style="display:flex;gap:14px;font-size:10px;color:var(--text-3);align-items:center;flex-wrap:wrap">
@@ -625,8 +611,7 @@ const DashboardModule = (() => {
     window._dashRecentKas = rows;
     let h = '<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)">'
-      + '<div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:rgba(239,68,68,.1);display:flex;align-items:center;justify-content:center;font-size:15px">💰</div>'
-      + '<div style="font-size:14px;font-weight:700">Transaksi Kas Terbaru</div></div>'
+      + '<div style="font-size:14px;font-weight:700">Transaksi Kas Terbaru</div>'
       + '<button class="btn btn-ghost btn-sm" onclick="' + nav + '">Lihat Semua →</button>'
       + '</div><div class="table-scroll"><table class="table">'
       + '<thead><tr><th>Tanggal</th><th>Nama</th><th>Type</th><th class="num">Jumlah</th><th>Status</th></tr></thead><tbody>';
@@ -717,18 +702,17 @@ const DashboardModule = (() => {
     window._dashLowStockSuggestions = suggestions;
     let h = '<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px">'
-      + '<div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:rgba(245,158,11,.1);display:flex;align-items:center;justify-content:center;font-size:15px">🛒</div>'
       + '<div><div style="font-size:14px;font-weight:700">Stok Menipis · Saran PO</div>'
       + '<div style="font-size:11px;color:var(--text-3)">' + lowStock.length + ' item perlu di-restock'
       + (totalQty > 0 ? ' · estimasi <strong style="color:var(--warning)">' + Utils.formatRupiah(totalEstCost) + '</strong>' : '')
-      + '</div></div></div>'
+      + '</div></div>'
       + '<div style="display:flex;gap:6px">'
-      + (suggestions.length > 0 && (typeof Auth !== 'undefined' && Auth.can && Auth.can('po','edit')) ? '<button class="btn btn-primary btn-sm" onclick="DashboardModule._createPODraft()" title="Buat PO draft dengan semua item saran">⚡ Buat PO Draft</button>' : '')
+      + (suggestions.length > 0 && (typeof Auth !== 'undefined' && Auth.can && Auth.can('po','edit')) ? '<button class="btn btn-primary btn-sm" onclick="DashboardModule._createPODraft()" title="Buat PO draft dengan semua item saran">Buat PO Draft</button>' : '')
       + '<button class="btn btn-ghost btn-sm" onclick="' + nav + '">Lihat →</button>'
       + '</div>'
       + '</div><div style="padding:8px 12px">';
     if (!suggestions.length) {
-      h += '<div style="text-align:center;padding:30px;color:var(--success);font-weight:600">Semua stok aman ✅</div>';
+      h += '<div style="text-align:center;padding:30px;color:var(--success);font-weight:600">Semua stok aman</div>';
     } else {
       suggestions.slice(0,8).forEach(function(p,i) {
         const stok = p._stok;
@@ -753,8 +737,7 @@ const DashboardModule = (() => {
     window._dashTopHutang = topHutang;
     let h = '<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-top:var(--s5);box-shadow:0 1px 4px rgba(0,0,0,.08)">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)">'
-      + '<div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:rgba(245,158,11,.1);display:flex;align-items:center;justify-content:center;font-size:15px">💳</div>'
-      + '<div style="font-size:14px;font-weight:700">Hutang Karyawan Terbesar</div></div>'
+      + '<div style="font-size:14px;font-weight:700">Hutang Karyawan Terbesar</div>'
       + '<button class="btn btn-ghost btn-sm" onclick="' + nav + '">Lihat →</button>'
       + '</div><div class="table-scroll"><table class="table">'
       + '<thead><tr><th>#</th><th>Nama</th><th>Divisi</th><th class="num">Sisa Hutang</th></tr></thead><tbody>';

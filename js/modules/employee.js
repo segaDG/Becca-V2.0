@@ -100,13 +100,13 @@ const EmployeeModule = (() => {
         </div>
       </div>
       <div class="tabs">
-        <button class="tab-btn active" id="emp-tab-btn-data"    data-tab="data"    onclick="EmployeeModule.switchTab('data')">👥 Data Karyawan</button>
-        <button class="tab-btn"        id="emp-tab-btn-card"    data-tab="card"    onclick="EmployeeModule.switchTab('card')">🪪 Employee Card</button>
-        ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-logbook" data-tab="logbook" onclick="EmployeeModule.switchTab('logbook')">📋 Logbook</button>` : ''}
-        <button class="tab-btn"        id="emp-tab-btn-absensi" data-tab="absensi" onclick="EmployeeModule.switchTab('absensi')">📅 Absensi</button>
-        ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-payroll" data-tab="payroll" onclick="EmployeeModule.switchTab('payroll')">💰 Payroll</button>` : ''}
-        <button class="tab-btn"        id="emp-tab-btn-jadwal"  data-tab="jadwal"  onclick="EmployeeModule.switchTab('jadwal')">🗓 Jadwal Shift</button>
-        <button class="tab-btn"        id="emp-tab-btn-arsip"   data-tab="arsip"   onclick="EmployeeModule.switchTab('arsip')">📁 Arsip</button>
+        <button class="tab-btn active" id="emp-tab-btn-data"    data-tab="data"    onclick="EmployeeModule.switchTab('data')">${Icons.use('users',{size:12})} Data Karyawan</button>
+        <button class="tab-btn"        id="emp-tab-btn-card"    data-tab="card"    onclick="EmployeeModule.switchTab('card')">Employee Card</button>
+        ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-logbook" data-tab="logbook" onclick="EmployeeModule.switchTab('logbook')">${Icons.use('clipboard',{size:12})} Logbook</button>` : ''}
+        <button class="tab-btn"        id="emp-tab-btn-absensi" data-tab="absensi" onclick="EmployeeModule.switchTab('absensi')">${Icons.use('calendar',{size:12})} Absensi</button>
+        ${Auth.can('emp_finance','view') ? `<button class="tab-btn" id="emp-tab-btn-payroll" data-tab="payroll" onclick="EmployeeModule.switchTab('payroll')">${Icons.use('credit-card',{size:12})} Payroll</button>` : ''}
+        <button class="tab-btn"        id="emp-tab-btn-jadwal"  data-tab="jadwal"  onclick="EmployeeModule.switchTab('jadwal')">${Icons.use('clock',{size:12})} Jadwal Shift</button>
+        <button class="tab-btn"        id="emp-tab-btn-arsip"   data-tab="arsip"   onclick="EmployeeModule.switchTab('arsip')">${Icons.use('folder',{size:12})} Arsip</button>
       </div>
       <div id="emp-tab-data"></div>
       <div id="emp-tab-card"    class="hidden"></div>

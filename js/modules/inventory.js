@@ -163,13 +163,13 @@ const InventoryModule = (() => {
       </div>
 
       <div class="tabs">
-        <button id="inv-tab-btn-stok" class="tab-btn active" data-tab="stok"     onclick="InventoryModule.switchTab('stok')">📦 Stok Barang</button>
-        <button id="inv-tab-btn-transaksi" class="tab-btn" data-tab="transaksi" onclick="InventoryModule.switchTab('transaksi')">📋 Activity Line</button>
-        <button id="inv-tab-btn-alert" class="tab-btn" data-tab="alert"     onclick="InventoryModule.switchTab('alert')">⚠️ Stok Menipis</button>
-        <button id="inv-tab-btn-opname" class="tab-btn" data-tab="opname"    onclick="InventoryModule.switchTab('opname')">🔢 Stok Opname</button>
-        <button id="inv-tab-btn-laporan" class="tab-btn" data-tab="laporan"  onclick="InventoryModule.switchTab('laporan')">📊 Laporan Bulanan</button>
-        <button id="inv-tab-btn-summary" class="tab-btn" data-tab="summary"  onclick="InventoryModule.switchTab('summary')">📈 Summary</button>
-        <button id="inv-tab-btn-request" class="tab-btn" data-tab="request"  onclick="InventoryModule.switchTab('request')">📬 Request Barang</button>
+        <button id="inv-tab-btn-stok" class="tab-btn active" data-tab="stok"     onclick="InventoryModule.switchTab('stok')">${Icons.use('package',{size:12})} Stok Barang</button>
+        <button id="inv-tab-btn-transaksi" class="tab-btn" data-tab="transaksi" onclick="InventoryModule.switchTab('transaksi')">${Icons.use('clipboard',{size:12})} Activity Line</button>
+        <button id="inv-tab-btn-alert" class="tab-btn" data-tab="alert"     onclick="InventoryModule.switchTab('alert')">${Icons.use('alert-triangle',{size:12})} Stok Menipis</button>
+        <button id="inv-tab-btn-opname" class="tab-btn" data-tab="opname"    onclick="InventoryModule.switchTab('opname')">Stok Opname</button>
+        <button id="inv-tab-btn-laporan" class="tab-btn" data-tab="laporan"  onclick="InventoryModule.switchTab('laporan')">${Icons.use('bar-chart',{size:12})} Laporan Bulanan</button>
+        <button id="inv-tab-btn-summary" class="tab-btn" data-tab="summary"  onclick="InventoryModule.switchTab('summary')">${Icons.use('trending-up',{size:12})} Summary</button>
+        <button id="inv-tab-btn-request" class="tab-btn" data-tab="request"  onclick="InventoryModule.switchTab('request')">${Icons.use('mail',{size:12})} Request Barang</button>
       </div>
 
       <div id="inv-tab-stok"></div>

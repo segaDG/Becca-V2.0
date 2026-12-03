@@ -58,9 +58,9 @@ const MenuModule = (() => {
         <div class="page-header-left"><h2>Menu</h2><p>Menu Generator & Library</p></div>
       </div>
       <div class="tabs" style="margin-bottom:var(--s4)">
-        <button class="tab-btn ${_activeTab==='generator'?'active':''}" onclick="MenuModule.switchTab('generator')">\ud83c\udf73 Menu Generator</button>
-        <button class="tab-btn ${_activeTab==='library'?'active':''}" onclick="MenuModule.switchTab('library')">\ud83d\udcda Menu Library</button>
-        <button class="tab-btn ${_activeTab==='grup'?'active':''}" onclick="MenuModule.switchTab('grup')">\ud83d\udc65 Grup Menu</button>
+        <button class="tab-btn ${_activeTab==='generator'?'active':''}" onclick="MenuModule.switchTab('generator')">Menu Generator</button>
+        <button class="tab-btn ${_activeTab==='library'?'active':''}" onclick="MenuModule.switchTab('library')">${Icons.use('folder',{size:12})} Menu Library</button>
+        <button class="tab-btn ${_activeTab==='grup'?'active':''}" onclick="MenuModule.switchTab('grup')">${Icons.use('users',{size:12})} Grup Menu</button>
       </div>
       <div id="menu-tab-generator" ${_activeTab!=='generator'?'class="hidden"':''}></div>
       <div id="menu-tab-library" ${_activeTab!=='library'?'class="hidden"':''}></div>
