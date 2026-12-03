@@ -55,13 +55,13 @@ window.POBelanjaPasarModule = (() => {
               ${isSelesai?'<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);font-size:28px;font-weight:900;color:rgba(100,116,139,.1);pointer-events:none;letter-spacing:6px;font-style:italic">SELESAI</div>':''}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;position:relative;z-index:1;gap:8px">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(d.periode||'-')}</span>
+                  <span style="font-size:12px;font-weight:700;color:#059669;display:inline-flex;align-items:center;gap:5px">${Icons.use('cart',{size:13})} ${Utils.esc(d.periode||'-')}</span>
                   ${isSelesai?'<span style="font-size:9px;background:rgba(100,116,139,.15);color:#64748b;padding:1px 6px;border-radius:10px;font-weight:700">Selesai</span>':''}
-                  ${hasDup?'<span style="font-size:9px;background:rgba(239,68,68,.12);color:#dc2626;padding:1px 6px;border-radius:10px;font-weight:700" title="Form ini overlap dengan dokumen lain — pertimbangkan hapus salah satu">⚠ DUPLIKAT</span>':''}
+                  ${hasDup?`<span style="font-size:9px;background:rgba(239,68,68,.12);color:#dc2626;padding:1px 6px;border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:3px" title="Form ini overlap dengan dokumen lain — pertimbangkan hapus salah satu">${Icons.use('alert-triangle',{size:9})} DUPLIKAT</span>`:''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span style="font-size:11px;color:var(--text-3)">Oleh: ${Utils.esc(d.namaPetugas||'-')}</span>
-                  ${canEdit && !isSelesai ? `<button onclick="event.stopPropagation();POBelanjaPasarModule._deleteFromList('${d.id}')" title="Hapus form ini" style="background:transparent;border:none;cursor:pointer;font-size:14px;line-height:1;padding:2px 6px;border-radius:4px;color:#ef4444">✕</button>` : ''}
+                  ${canEdit && !isSelesai ? `<button onclick="event.stopPropagation();POBelanjaPasarModule._deleteFromList('${d.id}')" title="Hapus form ini" style="background:transparent;border:none;cursor:pointer;font-size:14px;line-height:1;padding:2px 6px;border-radius:4px;color:#ef4444;display:inline-flex;align-items:center">${Icons.use('x',{size:12})}</button>` : ''}
                 </div>
               </div>
               <div style="display:flex;gap:14px;font-size:12px;color:var(--text-2);position:relative;z-index:1">
@@ -219,8 +219,8 @@ window.POBelanjaPasarModule = (() => {
     const conflict = _data.find(d => d.id !== _doc?.id && (d.selectedForms||[]).some(sf => selectedFids.has(sf.formId)));
     if (conflict) {
       const ok = await Modal.confirm({
-        title: '⚠ Form sudah dipakai di dokumen lain',
-        message: `Sebagian form yang dipilih sudah ada di:<br><strong>🛒 ${Utils.esc(conflict.periode||'-')}</strong> (oleh ${Utils.esc(conflict.namaPetugas||'-')})<br><br>Klik <strong>Buka yang ada</strong> untuk lanjut edit dokumen tsb, atau <strong>Batal</strong> untuk pilih form lain.`,
+        title: 'Form sudah dipakai di dokumen lain',
+        message: `Sebagian form yang dipilih sudah ada di:<br><strong>${Icons.use('cart',{size:12})} ${Utils.esc(conflict.periode||'-')}</strong> (oleh ${Utils.esc(conflict.namaPetugas||'-')})<br><br>Klik <strong>Buka yang ada</strong> untuk lanjut edit dokumen tsb, atau <strong>Batal</strong> untuk pilih form lain.`,
         confirmText: 'Buka yang ada', cancelText: 'Batal',
       });
       if (ok) {
@@ -380,7 +380,7 @@ window.POBelanjaPasarModule = (() => {
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button onclick="POBelanjaPasarModule._goStep(1)" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Ubah Form</button>
         <button onclick="POBelanjaPasarModule.backToList()" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Daftar</button>
-        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(_doc.periode)}</span>
+        <span style="font-size:12px;font-weight:700;color:#059669;display:inline-flex;align-items:center;gap:5px">${Icons.use('cart',{size:13})} ${Utils.esc(_doc.periode)}</span>
         <span style="font-size:11px;color:var(--text-3)">${items.length} items (PASAR+PARTIAL) dari ${(_doc.selectedForms||[]).length} form</span>
         <div style="margin-left:auto;display:flex;gap:6px">
           ${!locked ? `<button onclick="POBelanjaPasarModule._saveDoc()" style="padding:6px 14px;border:none;border-radius:7px;background:#059669;color:#fff;font-size:12px;cursor:pointer;font-weight:700">Simpan</button>` : ''}
@@ -461,7 +461,7 @@ window.POBelanjaPasarModule = (() => {
               <td style="padding:12px 6px;text-align:center;color:var(--text-3);font-size:10px">${i+1}</td>
               <td class="bp-item-cell" title="${(it.item||'').replace(/"/g,'&quot;')}${isStok?' — STOK CUKUP':''}${(()=>{const d=_fmtDateShifts(it.dateShifts);return d?'&#10;Kebutuhan: '+d.replace(/"/g,'&quot;'):'';})()}">
                 <div class="bp-item-name">${Utils.esc(it.item)}${isStok?'<span class="bp-badge-stok" title="Stok gudang cukup — opsional beli untuk tambah stok">STOK</span>':''}${it.fromRequest?'<span class="bp-badge-req" title="Dari Request Barang">REQUEST</span>':''}</div>
-                ${(()=>{const d=_fmtDateShifts(it.dateShifts);return d?`<div class="bp-item-sub">📅 ${d}</div>`:'';})()}
+                ${(()=>{const d=_fmtDateShifts(it.dateShifts);return d?`<div class="bp-item-sub" style="display:flex;align-items:center;gap:3px">${Icons.use('calendar',{size:9})} ${d}</div>`:'';})()}
               </td>
               <td style="padding:12px 6px;text-align:right;font-family:var(--font-mono);color:${(it.stokGudang||0)>0?'#10b981':'var(--text-3)'};font-weight:600">${_n2(it.stokGudang||0)}</td>
               <td style="padding:12px 6px;text-align:right;font-family:var(--font-mono);color:#6366f1">${_n2(it.totalDemand||0)}</td>
@@ -708,7 +708,7 @@ window.POBelanjaPasarModule = (() => {
     let html = `
       <div style="margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         <button onclick="POBelanjaPasarModule._goStep(3)" style="padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer">← Pembagian Lokasi</button>
-        <span style="font-size:12px;font-weight:700;color:#059669">🛒 ${Utils.esc(_doc.periode)}</span>
+        <span style="font-size:12px;font-weight:700;color:#059669;display:inline-flex;align-items:center;gap:5px">${Icons.use('cart',{size:13})} ${Utils.esc(_doc.periode)}</span>
         ${locked ? '<span style="font-size:10px;font-weight:700;color:#64748b;background:rgba(100,116,139,.12);padding:2px 8px;border-radius:10px">Selesai</span>' : ''}
         <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
           <button onclick="POBelanjaPasarModule._printCikopo()" style="padding:6px 12px;border:1px solid rgba(5,150,105,.4);border-radius:7px;background:rgba(5,150,105,.08);color:#059669;font-size:12px;cursor:pointer;font-weight:600">Print Cikopo</button>

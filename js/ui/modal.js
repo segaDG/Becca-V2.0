@@ -95,7 +95,7 @@ const Modal = {
     return new Promise((resolve) => {
       const id = Utils.uid();
       const iconType = opts.danger ? 'danger' : 'warning';
-      const icon = opts.danger ? '🗑' : '⚠️';
+      const icon = Icons.use(opts.danger ? 'trash' : 'alert-triangle', { size: 24, color: opts.danger ? '#ef4444' : '#f59e0b' });
 
       Modal.open({
         id,

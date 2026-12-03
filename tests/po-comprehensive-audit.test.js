@@ -126,9 +126,9 @@ test('po-belanja-pasar.js: it.item/it.satuan di-escape di _renderStep4 (Cikopo &
 });
 
 test('po-belanja-pasar.js: periode/namaPetugas di-escape di list, print, dan dialog konflik', () => {
-  assert.strictEqual(/🛒 \$\{Utils\.esc\(d\.periode\|\|'-'\)\}/.test(bp), true, '_renderList periode belum di-escape');
+  assert.strictEqual(/Icons\.use\('cart',\{size:1[23]\}\)\} \$\{Utils\.esc\(d\.periode\|\|'-'\)\}/.test(bp), true, '_renderList periode belum di-escape');
   assert.strictEqual(/Oleh: \$\{Utils\.esc\(d\.namaPetugas\|\|'-'\)\}/.test(bp), true, '_renderList namaPetugas belum di-escape');
-  assert.strictEqual(/🛒 \$\{Utils\.esc\(conflict\.periode\|\|'-'\)\}<\/strong> \(oleh \$\{Utils\.esc\(conflict\.namaPetugas\|\|'-'\)\}\)/.test(bp), true,
+  assert.strictEqual(/Icons\.use\('cart',\{size:12\}\)\} \$\{Utils\.esc\(conflict\.periode\|\|'-'\)\}<\/strong> \(oleh \$\{Utils\.esc\(conflict\.namaPetugas\|\|'-'\)\}\)/.test(bp), true,
     'dialog konflik form periode/namaPetugas belum di-escape');
   assert.strictEqual(/Petugas: \$\{Utils\.esc\(_doc\.namaPetugas\|\|'-'\)\}/.test(bp), true, '_openPrint namaPetugas belum di-escape');
 });

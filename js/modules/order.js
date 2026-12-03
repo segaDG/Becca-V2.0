@@ -63,7 +63,7 @@ const OrderModule = (() => {
   }
   function _invBadge(o) {
     if (!o.invoiced) return '';
-    return `<span style="font-size:9px;background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3);padding:1px 5px;border-radius:10px;font-weight:700" title="${Utils.esc(o.invoiceRef||'')}">✓INV</span>`;
+    return `<span style="font-size:9px;background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3);padding:1px 5px;border-radius:10px;font-weight:700" title="${Utils.esc(o.invoiceRef||'')}">${Icons.use('check',{size:9})}INV</span>`;
   }
   function _save() { localStorage.setItem('becca_orders', JSON.stringify(_data)); }
   function _saveCols() { localStorage.setItem('becca_order_columns', JSON.stringify(_cols)); }

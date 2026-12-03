@@ -102,7 +102,7 @@ test('share.html: label meta-grid & deadline ikut di-escape', () => {
 test('task.js _cardHTML(): judul/deskripsi/assignee/createdBy di-escape', () => {
   assert.strictEqual(/>\$\{Utils\.esc\(t\.judul\|\|'Tanpa judul'\)\}<\/span>/.test(task), true, 'card judul belum di-escape');
   assert.strictEqual(/overflow:hidden">\$\{Utils\.esc\(t\.deskripsi\)\}<\/p>/.test(task), true, 'card deskripsi belum di-escape');
-  assert.strictEqual(/👤 \$\{Utils\.esc\(assignDisp\)\}<\/span>/.test(task), true, 'card assignee belum di-escape');
+  assert.strictEqual(/Icons\.use\('user',\{size:10\}\)\} \$\{Utils\.esc\(assignDisp\)\}<\/span>/.test(task), true, 'card assignee belum di-escape');
   assert.strictEqual(/<span>by \$\{Utils\.esc\(t\.createdBy\)\}<\/span>/.test(task), true, 'card createdBy belum di-escape');
 });
 

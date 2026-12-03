@@ -203,11 +203,11 @@ const TaskModule = (() => {
     tabs.innerHTML = `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
         <button class="tab-btn ${_filter==='board'?'active':''}" onclick="TaskModule.setFilter('board')">
-          🗂 Board${_badge(c.todo+c.inprogress+c.review,'var(--primary-h)')}</button>
+          ${Icons.use('folder',{size:13})} Board${_badge(c.todo+c.inprogress+c.review,'var(--primary-h)')}</button>
         <button class="tab-btn ${_filter==='arsip'?'active':''}" onclick="TaskModule.setFilter('arsip')">
-          📦 Arsip${_badge(c.arsip,'var(--text-3)')}</button>
+          ${Icons.use('package',{size:13})} Arsip${_badge(c.arsip,'var(--text-3)')}</button>
         ${c.late>0?`<button class="tab-btn ${_filter==='late'?'active':''}" onclick="TaskModule.setFilter('late')"
-          style="color:var(--danger)">⚠ Terlambat${_badge(c.late,'var(--danger)')}</button>`:''}
+          style="color:var(--danger)">${Icons.use('alert-triangle',{size:13})} Terlambat${_badge(c.late,'var(--danger)')}</button>`:''}
       </div>`;
   }
 
@@ -309,10 +309,10 @@ const TaskModule = (() => {
 
     // ── 4-Board Kanban ──
     const COLS = [
-      {key:'todo',       label:'📋 To Do',      color:'var(--text-3)',  bg:'var(--surface2)',          bd:'var(--border)'},
-      {key:'inprogress', label:'🔄 In Progress', color:'#f59e0b',        bg:'rgba(245,158,11,.05)',     bd:'rgba(245,158,11,.3)'},
-      {key:'review',     label:'🔍 Review',       color:'#6366f1',        bg:'rgba(99,102,241,.05)',     bd:'rgba(99,102,241,.3)'},
-      {key:'done',       label:'✅ Done',          color:'var(--success)', bg:'rgba(16,185,129,.05)',     bd:'rgba(16,185,129,.3)'},
+      {key:'todo',       label:`${Icons.use('clipboard',{size:12})} To Do`,      color:'var(--text-3)',  bg:'var(--surface2)',          bd:'var(--border)'},
+      {key:'inprogress', label:`${Icons.use('refresh',{size:12})} In Progress`, color:'#f59e0b',        bg:'rgba(245,158,11,.05)',     bd:'rgba(245,158,11,.3)'},
+      {key:'review',     label:`${Icons.use('search',{size:12})} Review`,       color:'#6366f1',        bg:'rgba(99,102,241,.05)',     bd:'rgba(99,102,241,.3)'},
+      {key:'done',       label:`${Icons.use('check',{size:12})} Done`,          color:'var(--success)', bg:'rgba(16,185,129,.05)',     bd:'rgba(16,185,129,.3)'},
     ];
     el.innerHTML = `
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
@@ -638,7 +638,7 @@ const TaskModule = (() => {
 
       <!-- Title + badges -->
       <div style="display:flex;align-items:flex-start;gap:5px;margin-bottom:5px;flex-wrap:wrap">
-        ${isUrgent ? '<span style="font-size:10px;background:#ef4444;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;flex-shrink:0">🚨 URGENT</span>' : ''}
+        ${isUrgent ? `<span style="font-size:10px;background:#ef4444;color:#fff;padding:1px 6px;border-radius:4px;font-weight:700;flex-shrink:0;display:inline-flex;align-items:center;gap:3px">${Icons.use('alert-triangle',{size:10})} URGENT</span>` : ''}
         <span style="font-weight:600;font-size:13px;flex:1;min-width:0;word-break:break-word;
           ${isDone||isArsip?'text-decoration:line-through;color:var(--text-3)':''}"
         >${Utils.esc(t.judul||'Tanpa judul')}</span>
@@ -649,7 +649,7 @@ const TaskModule = (() => {
       <!-- Badges status -->
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px">
         ${isLate ? '<span class="badge badge-danger" style="font-size:9px">Terlambat</span>' : ''}
-        ${isReview&&isReviewed  ? '<span class="badge badge-success" style="font-size:9px">✓ Reviewed</span>' : ''}
+        ${isReview&&isReviewed  ? `<span class="badge badge-success" style="font-size:9px;display:inline-flex;align-items:center;gap:3px">${Icons.use('check',{size:9})} Reviewed</span>` : ''}
         ${isReview&&!isReviewed ? '<span style="font-size:9px;background:rgba(99,102,241,.15);color:#6366f1;padding:1px 6px;border-radius:4px">Menunggu Review</span>' : ''}
       </div>
 
@@ -676,8 +676,8 @@ const TaskModule = (() => {
 
       <!-- Meta -->
       <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-3);flex-wrap:wrap;margin-bottom:8px">
-        ${assignDisp ? `<span style="background:var(--surface2);padding:1px 6px;border-radius:10px">👤 ${Utils.esc(assignDisp)}</span>` : ''}
-        ${t.deadline  ? `<span style="${isLate?'color:var(--danger);font-weight:700':''}">📅 ${_fmtDate(t.deadline)}</span>` : ''}
+        ${assignDisp ? `<span style="background:var(--surface2);padding:1px 6px;border-radius:10px;display:inline-flex;align-items:center;gap:3px">${Icons.use('user',{size:10})} ${Utils.esc(assignDisp)}</span>` : ''}
+        ${t.deadline  ? `<span style="${isLate?'color:var(--danger);font-weight:700':''};display:inline-flex;align-items:center;gap:3px">${Icons.use('calendar',{size:10})} ${_fmtDate(t.deadline)}</span>` : ''}
         ${t.createdBy ? `<span>by ${Utils.esc(t.createdBy)}</span>` : ''}
         ${countdown}
       </div>
@@ -712,7 +712,7 @@ const TaskModule = (() => {
               ${isUrgent
                 ? 'background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.4)'
                 : 'background:var(--surface2);color:var(--text-3);border:1px solid var(--border)'}">
-            🚨 ${isUrgent?'Batalkan Urgent':'Tandai Urgent'}
+            ${Icons.use('alert-triangle',{size:11})} ${isUrgent?'Batalkan Urgent':'Tandai Urgent'}
           </button>` : ''}
         ` : ''}
 
@@ -728,7 +728,7 @@ const TaskModule = (() => {
           isReview&&canEdit&&!isReviewed ? `
           <button class="btn btn-sm" onclick="TaskModule.markReviewed('${t.id}')"
             style="background:#6366f1;color:#fff;font-size:11px;padding:3px 10px;border-radius:6px">
-            ✓ Tandai Reviewed
+            ${Icons.use('check',{size:11})} Tandai Reviewed
           </button>
         ` : ''}
 
@@ -744,16 +744,16 @@ const TaskModule = (() => {
 
         ${/* DONE: Arsip & Reopen */isDone&&canEdit ? `
           <button class="btn btn-sm btn-ghost" style="color:var(--primary-h);font-size:10px;padding:2px 8px"
-            onclick="TaskModule.markArsip('${t.id}')">📦 Arsip</button>
+            onclick="TaskModule.markArsip('${t.id}')">${Icons.use('package',{size:10})} Arsip</button>
           <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 8px"
-            onclick="TaskModule.markTodo('${t.id}')">↩ Reopen</button>
+            onclick="TaskModule.markTodo('${t.id}')">${Icons.use('rotate-ccw',{size:10})} Reopen</button>
         ` : ''}
 
         ${/* ARSIP: Restore & Hapus */isArsip&&canEdit ? `
           <button class="btn btn-sm btn-ghost" style="font-size:10px;padding:2px 8px"
-            onclick="TaskModule.markTodo('${t.id}')">↩ Restore</button>
+            onclick="TaskModule.markTodo('${t.id}')">${Icons.use('rotate-ccw',{size:10})} Restore</button>
           <button class="btn btn-sm btn-ghost" style="color:var(--danger);font-size:10px;padding:2px 8px"
-            onclick="TaskModule.deleteTask('${t.id}')">🗑 Hapus</button>
+            onclick="TaskModule.deleteTask('${t.id}')">${Icons.use('trash',{size:10})} Hapus</button>
         ` : ''}
 
         <button onclick="event.stopPropagation();TaskModule.shareWA('${t.id}')"
@@ -889,11 +889,11 @@ const TaskModule = (() => {
             </div>
             ${assignDisp ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Assignee</div>
-              <div style="font-size:13px">👤 ${Utils.esc(assignDisp)}</div>
+              <div style="font-size:13px;display:flex;align-items:center;gap:5px">${Icons.use('user',{size:12})} ${Utils.esc(assignDisp)}</div>
             </div>` : ''}
             ${d.deadline ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Deadline</div>
-              <div style="font-size:13px">📅 ${_fmtDate(d.deadline)}</div>
+              <div style="font-size:13px;display:flex;align-items:center;gap:5px">${Icons.use('calendar',{size:12})} ${_fmtDate(d.deadline)}</div>
             </div>` : ''}
             ${d.createdBy ? `<div>
               <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Dibuat oleh</div>
@@ -1025,7 +1025,7 @@ const TaskModule = (() => {
             <button onclick="event.stopPropagation();TaskModule.deleteTask('${editId}');Modal.close('${mid}')"
               style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
                      border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.1);color:#ef4444">
-              🗑 Hapus</button>
+              ${Icons.use('trash',{size:12})} Hapus</button>
             <button onclick="TaskModule.shareWA('${editId}')"
               style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
                      border:none;background:#25d366;color:#fff;display:flex;align-items:center;gap:5px">

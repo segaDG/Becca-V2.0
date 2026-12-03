@@ -191,7 +191,7 @@ test('report.js: onclick openCustomerDetail dual-escape (JS-string + HTML-attrib
 });
 
 test('report.js openCustomerDetail(): Modal title & master fields di-escape', () => {
-  assert.strictEqual(/title: `📊 Detail Customer: \$\{Utils\.esc\(customerName\)\}`,/.test(rpt), true, 'Modal title belum di-escape');
+  assert.strictEqual(/title: `\$\{Icons\.use\('bar-chart',\{size:15\}\)\} Detail Customer: \$\{Utils\.esc\(customerName\)\}`,/.test(rpt), true, 'Modal title belum di-escape');
   assert.strictEqual(/\$\{Utils\.esc\(master\?\.pic \|\| '—'\)\}/.test(rpt), true, 'master.pic belum di-escape');
 });
 

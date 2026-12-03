@@ -16,11 +16,11 @@ const ReportModule = (() => {
         </div>
       </div>
       <div class="tabs">
-        <button class="tab-btn active" data-tab="trend"    onclick="ReportModule.switchTab('trend')">📈 Trend 12 Bulan</button>
-        <button class="tab-btn"        data-tab="profit"   onclick="ReportModule.switchTab('profit')">💎 Profitability</button>
-        <button class="tab-btn"        data-tab="kas"      onclick="ReportModule.switchTab('kas')">💰 Laporan Kas</button>
-        <button class="tab-btn"        data-tab="order"    onclick="ReportModule.switchTab('order')">📋 Laporan Order</button>
-        <button class="tab-btn"        data-tab="karyawan" onclick="ReportModule.switchTab('karyawan')">👷 Laporan Karyawan</button>
+        <button class="tab-btn active" data-tab="trend"    onclick="ReportModule.switchTab('trend')">${Icons.use('trending-up',{size:12})} Trend 12 Bulan</button>
+        <button class="tab-btn"        data-tab="profit"   onclick="ReportModule.switchTab('profit')">${Icons.use('diamond',{size:12})} Profitability</button>
+        <button class="tab-btn"        data-tab="kas"      onclick="ReportModule.switchTab('kas')">${Icons.use('credit-card',{size:12})} Laporan Kas</button>
+        <button class="tab-btn"        data-tab="order"    onclick="ReportModule.switchTab('order')">${Icons.use('clipboard',{size:12})} Laporan Order</button>
+        <button class="tab-btn"        data-tab="karyawan" onclick="ReportModule.switchTab('karyawan')">${Icons.use('users',{size:12})} Laporan Karyawan</button>
       </div>
       <div id="rpt-trend"></div>
       <div id="rpt-profit"   class="hidden"></div>
@@ -124,10 +124,10 @@ const ReportModule = (() => {
       <!-- KPI strip — 4 cards -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s4);margin-bottom:var(--s4)">
         ${[
-          { l:'Saldo Kas Kecil', v: Utils.formatRupiah(saldo),   c: saldo>=0?'var(--success)':'var(--danger)', icon:'💰' },
-          { l:'Total Masuk',  v: Utils.formatRupiah(totalMasuk), c:'var(--success)', icon:'⬆️' },
-          { l:'Total Keluar', v: Utils.formatRupiah(totalKeluar),c:'var(--danger)',  icon:'⬇️' },
-          { l:'MoM Pengeluaran', v: lastMonthKeluar>0 ? `${momArrow} ${Math.abs(momPct).toFixed(1)}%` : '—', c: momColor, icon:'📊', sub: lastMonthKeluar>0 ? `${Utils.formatRupiah(thisMonthKeluar)} vs ${Utils.formatRupiah(lastMonthKeluar)}` : 'belum ada bulan sebelumnya' },
+          { l:'Saldo Kas Kecil', v: Utils.formatRupiah(saldo),   c: saldo>=0?'var(--success)':'var(--danger)', icon:Icons.use('credit-card',{size:14}) },
+          { l:'Total Masuk',  v: Utils.formatRupiah(totalMasuk), c:'var(--success)', icon:Icons.use('trending-up',{size:14}) },
+          { l:'Total Keluar', v: Utils.formatRupiah(totalKeluar),c:'var(--danger)',  icon:Icons.use('trending-down',{size:14}) },
+          { l:'MoM Pengeluaran', v: lastMonthKeluar>0 ? `${momArrow} ${Math.abs(momPct).toFixed(1)}%` : '—', c: momColor, icon:Icons.use('bar-chart',{size:14}), sub: lastMonthKeluar>0 ? `${Utils.formatRupiah(thisMonthKeluar)} vs ${Utils.formatRupiah(lastMonthKeluar)}` : 'belum ada bulan sebelumnya' },
         ].map(s => `
           <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
@@ -144,7 +144,7 @@ const ReportModule = (() => {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);margin-bottom:var(--s4)" class="rpt-kas-row">
         <!-- Trend 6 bulan -->
         <div class="card" style="padding:var(--s4)">
-          <div style="font-size:13px;font-weight:700;margin-bottom:8px">📈 Trend Pengeluaran 6 Bulan</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:5px">${Icons.use('trending-up',{size:13})} Trend Pengeluaran 6 Bulan</div>
           <div style="font-size:10px;color:var(--text-3);margin-bottom:8px">Bulan ini disorot merah</div>
           <svg viewBox="0 0 ${sparkW} ${sparkH}" style="width:100%;height:${sparkH}px;display:block">${sparkBars}</svg>
         </div>
@@ -152,7 +152,7 @@ const ReportModule = (() => {
         <!-- Kategori with progress bars -->
         <div class="card" style="padding:var(--s4)">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-            <div style="font-size:13px;font-weight:700">📊 Top Kategori Pengeluaran</div>
+            <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px">${Icons.use('bar-chart',{size:13})} Top Kategori Pengeluaran</div>
             <button onclick="App.navigate('kas');setTimeout(()=>KasModule.switchTab&&KasModule.switchTab('summary'),100)"
               style="font-size:10px;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--text-3)">Detail →</button>
           </div>
@@ -176,7 +176,7 @@ const ReportModule = (() => {
 
       <!-- Detail kategori table -->
       <div class="card">
-        <div class="card-header"><div class="card-title">📋 Detail Pengeluaran per Kategori</div></div>
+        <div class="card-header"><div class="card-title">${Icons.use('clipboard',{size:13})} Detail Pengeluaran per Kategori</div></div>
         <table class="table">
           <thead><tr><th>Kategori</th><th class="num">Total</th><th class="num">%</th></tr></thead>
           <tbody>
@@ -246,10 +246,10 @@ const ReportModule = (() => {
       <!-- KPI strip -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--s4);margin-bottom:var(--s4)">
         ${[
-          { l:'Total Order',  v: total.toLocaleString('id'),    c:'var(--primary-h)', icon:'📋' },
-          { l:'Real Orderan', v: real.toLocaleString('id'),     c:'var(--success)',   icon:'✅' },
-          { l:'Estimasi',     v: est.toLocaleString('id'),      c:'var(--warning)',   icon:'📊' },
-          { l:'Total Pax',    v: totalPax.toLocaleString('id'), c:'var(--info)',      icon:'👥' },
+          { l:'Total Order',  v: total.toLocaleString('id'),    c:'var(--primary-h)', icon:Icons.use('clipboard',{size:14}) },
+          { l:'Real Orderan', v: real.toLocaleString('id'),     c:'var(--success)',   icon:Icons.use('check',{size:14}) },
+          { l:'Estimasi',     v: est.toLocaleString('id'),      c:'var(--warning)',   icon:Icons.use('bar-chart',{size:14}) },
+          { l:'Total Pax',    v: totalPax.toLocaleString('id'), c:'var(--info)',      icon:Icons.use('users',{size:14}) },
         ].map(s => `
           <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
@@ -265,7 +265,7 @@ const ReportModule = (() => {
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:var(--s4);margin-bottom:var(--s4)" class="rpt-order-row">
         <!-- Trend order per bulan -->
         <div class="card" style="padding:var(--s4)">
-          <div style="font-size:13px;font-weight:700;margin-bottom:8px">📈 Trend Order 6 Bulan</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:5px">${Icons.use('trending-up',{size:13})} Trend Order 6 Bulan</div>
           ${last6.every(m => m.count === 0) ? `<div style="text-align:center;padding:24px;color:var(--text-3);font-size:12px">Belum ada order</div>` : `
             <div style="display:flex;align-items:flex-end;gap:8px;height:80px;padding-top:8px">
               ${last6.map(m => {
@@ -282,7 +282,7 @@ const ReportModule = (() => {
 
         <!-- Distribusi shift -->
         <div class="card" style="padding:var(--s4)">
-          <div style="font-size:13px;font-weight:700;margin-bottom:10px">🍽️ Distribusi Pax per Shift</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:5px">${Icons.use('users',{size:13})} Distribusi Pax per Shift</div>
           ${[
             { l: 'Shift 1', v: totalS1, c: '#6366f1' },
             { l: 'Shift 2', v: totalS2, c: '#10b981' },
@@ -304,7 +304,7 @@ const ReportModule = (() => {
 
       <!-- Top 10 customer -->
       <div class="card">
-        <div class="card-header"><div class="card-title">🏆 Top 10 Customer (by Pax)</div></div>
+        <div class="card-header"><div class="card-title">${Icons.use('award',{size:13})} Top 10 Customer (by Pax)</div></div>
         ${topCustomers.length === 0 ? `<div style="padding:48px;text-align:center;color:var(--text-3)">Belum ada order</div>` : `
           <table class="table">
             <thead><tr><th>#</th><th>Customer</th><th class="num">Order</th><th class="num">Pax</th><th>Distribusi</th></tr></thead>
@@ -377,10 +377,10 @@ const ReportModule = (() => {
       <!-- KPI strip -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--s4);margin-bottom:var(--s4)">
         ${[
-          { l:'Karyawan Aktif',   v: active.length + ' orang',       c:'var(--primary-h)', icon:'👥', show:true, sub: inactive.length>0?`+${inactive.length} non-aktif`:'' },
-          { l:'Total Gaji/Bulan', v: Utils.formatRupiah(totalGaji),   c:'var(--success)',   icon:'💰', show:canFinance, sub: active.length>0?`avg ${Utils.formatRupiah(Math.round(avgGaji), true)}/orang`:'' },
-          { l:'Total Hutang',     v: Utils.formatRupiah(totalHutang), c:'var(--warning)',   icon:'⚠️', show:canFinance, sub: topHutang.length>0?`${topHutang.length} karyawan punya hutang`:'tidak ada hutang' },
-          { l:'Jumlah Divisi',    v: divEntries.length + ' divisi',   c:'var(--info)',      icon:'🏢', show:true },
+          { l:'Karyawan Aktif',   v: active.length + ' orang',       c:'var(--primary-h)', icon:Icons.use('users',{size:14}), show:true, sub: inactive.length>0?`+${inactive.length} non-aktif`:'' },
+          { l:'Total Gaji/Bulan', v: Utils.formatRupiah(totalGaji),   c:'var(--success)',   icon:Icons.use('credit-card',{size:14}), show:canFinance, sub: active.length>0?`avg ${Utils.formatRupiah(Math.round(avgGaji), true)}/orang`:'' },
+          { l:'Total Hutang',     v: Utils.formatRupiah(totalHutang), c:'var(--warning)',   icon:Icons.use('alert-triangle',{size:14}), show:canFinance, sub: topHutang.length>0?`${topHutang.length} karyawan punya hutang`:'tidak ada hutang' },
+          { l:'Jumlah Divisi',    v: divEntries.length + ' divisi',   c:'var(--info)',      icon:Icons.use('briefcase',{size:14}), show:true },
         ].filter(s => s.show).map(s => `
           <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
@@ -397,7 +397,7 @@ const ReportModule = (() => {
       <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:var(--s4);margin-bottom:var(--s4)" class="rpt-karyawan-row">
         <!-- Divisi bar chart -->
         <div class="card" style="padding:var(--s4)">
-          <div style="font-size:13px;font-weight:700;margin-bottom:8px">🏢 Distribusi per Divisi</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:5px">${Icons.use('briefcase',{size:13})} Distribusi per Divisi</div>
           ${divEntries.length === 0 ? `<div style="padding:24px;text-align:center;color:var(--text-3)">Belum ada data</div>` : `
             <div>
               ${divEntries.map(([d,n]) => {
@@ -418,7 +418,7 @@ const ReportModule = (() => {
 
         <!-- Status breakdown -->
         <div class="card" style="padding:var(--s4)">
-          <div style="font-size:13px;font-weight:700;margin-bottom:8px">📋 Status Karyawan</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:5px">${Icons.use('clipboard',{size:13})} Status Karyawan</div>
           ${statusEntries.length === 0 ? `<div style="padding:24px;text-align:center;color:var(--text-3)">Belum ada data</div>` : `
             ${statusEntries.map(([s,n]) => {
               const pct = active.length > 0 ? Math.round(n / active.length * 100) : 0;
@@ -440,7 +440,7 @@ const ReportModule = (() => {
       <!-- Top hutang (kalau ada finance access) -->
       ${canFinance && topHutang.length > 0 ? `
       <div class="card">
-        <div class="card-header"><div class="card-title">💳 Top 10 Hutang Karyawan</div></div>
+        <div class="card-header"><div class="card-title">${Icons.use('credit-card',{size:13})} Top 10 Hutang Karyawan</div></div>
         <table class="table">
           <thead><tr><th>#</th><th>Nama</th><th>Divisi</th><th class="num">Sisa Hutang</th><th>Distribusi</th></tr></thead>
           <tbody>
@@ -756,7 +756,7 @@ const ReportModule = (() => {
       <!-- Revenue + Profit Line Chart -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:var(--s4)">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-          <div style="font-size:14px;font-weight:700;color:var(--heading)">📈 Revenue, Expense & Profit — 12 Bulan</div>
+          <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('trending-up',{size:14})} Revenue, Expense & Profit — 12 Bulan</div>
           <div style="font-size:11px;color:var(--text-3);margin-top:2px">Revenue dari invoice (accrual). Expense dari kas keluar.</div>
         </div>
         <div style="padding:12px">
@@ -771,7 +771,7 @@ const ReportModule = (() => {
       <!-- Expense by Category Stacked Bar -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:var(--s4)">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-          <div style="font-size:14px;font-weight:700;color:var(--heading)">📊 Pengeluaran per Kategori — 12 Bulan</div>
+          <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('bar-chart',{size:14})} Pengeluaran per Kategori — 12 Bulan</div>
           <div style="font-size:11px;color:var(--text-3);margin-top:2px">Top 6 kategori + sisa digabung sebagai Lain-lain.</div>
         </div>
         <div style="padding:12px">
@@ -782,7 +782,7 @@ const ReportModule = (() => {
       <!-- Cash Flow Projection -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-          <div style="font-size:14px;font-weight:700;color:var(--heading)">💸 Proyeksi Arus Kas — 30/60/90 Hari</div>
+          <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('trending-down',{size:14})} Proyeksi Arus Kas — 30/60/90 Hari</div>
           <div style="font-size:11px;color:var(--text-3);margin-top:2px">
             Inflow = invoice belum LUNAS yang jatuh tempo. Outflow = AP + estimasi payroll.
           </div>
@@ -817,7 +817,7 @@ const ReportModule = (() => {
           </table>
         </div>
         <div style="padding:8px 18px 12px;font-size:11px;color:var(--text-3);background:var(--surface2);border-top:1px solid var(--border)">
-          ⚠ Estimasi sederhana. Payroll = total gaji aktif × bulan. Tidak termasuk biaya operasional rutin (sewa, listrik, dll). Pakai sebagai indikasi awal, bukan pengganti cash budget detail.
+          ${Icons.use('alert-triangle',{size:11})} Estimasi sederhana. Payroll = total gaji aktif × bulan. Tidak termasuk biaya operasional rutin (sewa, listrik, dll). Pakai sebagai indikasi awal, bukan pengganti cash budget detail.
         </div>
       </div>
     `;
@@ -837,10 +837,10 @@ const ReportModule = (() => {
 
   function _segmentBadge(seg) {
     const m = {
-      vip:      { label:'💎 VIP',     bg:'rgba(16,185,129,.15)', color:'#10b981', border:'rgba(16,185,129,.4)' },
-      regular:  { label:'✅ Regular',  bg:'rgba(99,102,241,.12)', color:'#6366f1', border:'rgba(99,102,241,.3)' },
-      atrisk:   { label:'⚠ At Risk',  bg:'rgba(245,158,11,.12)', color:'#f59e0b', border:'rgba(245,158,11,.4)' },
-      churned:  { label:'💀 Churned', bg:'rgba(239,68,68,.10)',  color:'#ef4444', border:'rgba(239,68,68,.35)' },
+      vip:      { label:`${Icons.use('diamond',{size:10})} VIP`,     bg:'rgba(16,185,129,.15)', color:'#10b981', border:'rgba(16,185,129,.4)' },
+      regular:  { label:`${Icons.use('check',{size:10})} Regular`,  bg:'rgba(99,102,241,.12)', color:'#6366f1', border:'rgba(99,102,241,.3)' },
+      atrisk:   { label:`${Icons.use('alert-triangle',{size:10})} At Risk`,  bg:'rgba(245,158,11,.12)', color:'#f59e0b', border:'rgba(245,158,11,.4)' },
+      churned:  { label:`${Icons.use('user-x',{size:10})} Churned`, bg:'rgba(239,68,68,.10)',  color:'#ef4444', border:'rgba(239,68,68,.35)' },
     };
     const s = m[seg] || m.regular;
     return `<span style="display:inline-flex;align-items:center;font-size:10px;padding:3px 8px;border-radius:99px;background:${s.bg};color:${s.color};border:1px solid ${s.border};font-weight:700;white-space:nowrap">${s.label}</span>`;
@@ -960,7 +960,7 @@ const ReportModule = (() => {
       <!-- Segmentation breakdown -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:var(--s4)">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-          <div style="font-size:14px;font-weight:700;color:var(--heading)">🎯 Customer Segmentation (RFM-Lite)</div>
+          <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('target',{size:14})} Customer Segmentation (RFM-Lite)</div>
           <div style="font-size:11px;color:var(--text-3);margin-top:2px">
             Last Order Days + LTV percentile. <strong>VIP</strong>: aktif (≤30d) di top 20% LTV.
             <strong>Regular</strong>: aktif (≤30d). <strong>At Risk</strong>: 30-60 hari tidak order.
@@ -969,10 +969,10 @@ const ReportModule = (() => {
         </div>
         <div style="padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3)">
           ${[
-            { seg:'vip',     l:'💎 VIP',      n:segCount.vip,     desc:'Top 20% LTV + aktif',  c:'#10b981' },
-            { seg:'regular', l:'✅ Regular',   n:segCount.regular, desc:'Aktif, LTV menengah',  c:'#6366f1' },
-            { seg:'atrisk',  l:'⚠ At Risk',   n:segCount.atrisk,  desc:'30-60 hari quiet',     c:'#f59e0b' },
-            { seg:'churned', l:'💀 Churned',  n:segCount.churned, desc:'>60 hari, lepas',      c:'#ef4444' },
+            { seg:'vip',     l:`${Icons.use('diamond',{size:11})} VIP`,      n:segCount.vip,     desc:'Top 20% LTV + aktif',  c:'#10b981' },
+            { seg:'regular', l:`${Icons.use('check',{size:11})} Regular`,   n:segCount.regular, desc:'Aktif, LTV menengah',  c:'#6366f1' },
+            { seg:'atrisk',  l:`${Icons.use('alert-triangle',{size:11})} At Risk`,   n:segCount.atrisk,  desc:'30-60 hari quiet',     c:'#f59e0b' },
+            { seg:'churned', l:`${Icons.use('user-x',{size:11})} Churned`,  n:segCount.churned, desc:'>60 hari, lepas',      c:'#ef4444' },
           ].map(s => `
             <div style="border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;border-left:3px solid ${s.c}">
               <div style="font-size:11px;font-weight:700;color:${s.c};margin-bottom:4px">${s.l}</div>
@@ -986,7 +986,7 @@ const ReportModule = (() => {
       <!-- Top 10 Customers by LTV -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:var(--s4)">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border)">
-          <div style="font-size:14px;font-weight:700;color:var(--heading)">🏆 Top 10 Customer by LTV</div>
+          <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('award',{size:14})} Top 10 Customer by LTV</div>
         </div>
         <div style="padding:12px 18px">
           ${sortedList.slice(0, 10).map((c, i) => {
@@ -1008,7 +1008,7 @@ const ReportModule = (() => {
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden">
         <div style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
-            <div style="font-size:14px;font-weight:700;color:var(--heading)">📋 Detail Per Customer</div>
+            <div style="font-size:14px;font-weight:700;color:var(--heading);display:flex;align-items:center;gap:6px">${Icons.use('clipboard',{size:14})} Detail Per Customer</div>
             <div style="font-size:11px;color:var(--text-3);margin-top:2px">Klik header kolom untuk sort. Hover row untuk highlight.</div>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="ReportModule.printProfitability()" title="Cetak laporan profitability">
@@ -1021,7 +1021,7 @@ const ReportModule = (() => {
         </div>
         <div style="padding:8px 18px;font-size:11px;color:var(--text-3);background:var(--surface2);border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <span><strong>${list.length}</strong> customer · <strong>${totalInvoices}</strong> invoice all-time</span>
-          <span>📌 LTV = total revenue historis. AR = invoice belum lunas. Avg Bayar lebih dari Tempo = bayar telat (merah).</span>
+          <span>${Icons.use('map-pin',{size:10})} LTV = total revenue historis. AR = invoice belum lunas. Avg Bayar lebih dari Tempo = bayar telat (merah).</span>
         </div>
       </div>
     `;
@@ -1191,7 +1191,7 @@ const ReportModule = (() => {
 
     Modal.open({
       id: mid,
-      title: `📊 Detail Customer: ${Utils.esc(customerName)}`,
+      title: `${Icons.use('bar-chart',{size:15})} Detail Customer: ${Utils.esc(customerName)}`,
       size: 'modal-lg',
       body: `
         <!-- Master info -->
@@ -1225,7 +1225,7 @@ const ReportModule = (() => {
 
         <!-- Mini chart 12 bulan -->
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;margin-bottom:14px">
-          <div style="font-size:12px;font-weight:700;color:var(--heading);margin-bottom:4px">📊 Revenue 12 Bulan Terakhir</div>
+          <div style="font-size:12px;font-weight:700;color:var(--heading);margin-bottom:4px;display:flex;align-items:center;gap:5px">${Icons.use('bar-chart',{size:12})} Revenue 12 Bulan Terakhir</div>
           <div style="font-size:10px;color:var(--text-3);margin-bottom:4px">Total YTD 12 bulan: <strong style="color:#10b981">${fmtRp(ytdRev)}</strong></div>
           ${barChart}
         </div>
@@ -1233,7 +1233,7 @@ const ReportModule = (() => {
         <!-- Recent invoices -->
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden">
           <div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-            <span style="font-size:12px;font-weight:700">📋 Invoice Terbaru (${recentInv.length} dari ${c.invoiceCount})</span>
+            <span style="font-size:12px;font-weight:700">${Icons.use('clipboard',{size:12})} Invoice Terbaru (${recentInv.length} dari ${c.invoiceCount})</span>
             <span style="font-size:10px;color:var(--text-3)">Klik baris untuk lihat detail invoice</span>
           </div>
           <div style="overflow-x:auto;max-height:280px;overflow-y:auto">
@@ -1256,7 +1256,7 @@ const ReportModule = (() => {
       footer: `
         ${master?.noHp ? (() => {
           const jsEsc = s => String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-          return `<button class="btn btn-ghost btn-sm" onclick="Utils.waShare('${jsEsc(master.noHp)}','Halo ${jsEsc(master.pic||'')} - ${jsEsc(customerName)},')" title="Buka WhatsApp ke PIC">📱 WA PIC</button>`;
+          return `<button class="btn btn-ghost btn-sm" onclick="Utils.waShare('${jsEsc(master.noHp)}','Halo ${jsEsc(master.pic||'')} - ${jsEsc(customerName)},')" title="Buka WhatsApp ke PIC">${Icons.use('phone',{size:12})} WA PIC</button>`;
         })() : ''}
         <button class="btn btn-ghost btn-sm" onclick="Modal.close('${mid}');App.navigate('invoice')">Lihat semua invoice →</button>
         <button class="btn btn-primary btn-sm" onclick="Modal.close('${mid}')">Tutup</button>

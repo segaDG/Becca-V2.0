@@ -35,10 +35,10 @@ const APModule = (() => {
         <div class="page-header-right" id="ap-header-actions"></div>
       </div>
       <div class="tabs">
-        <button class="tab-btn active" id="ap-tab-btn-list"     onclick="APModule.switchTab('list')">📋 Transaksi AP</button>
-        <button class="tab-btn"        id="ap-tab-btn-payment"  onclick="APModule.switchTab('payment')">💳 Vendor AP Payment</button>
-        <button class="tab-btn"        id="ap-tab-btn-summary"  onclick="APModule.switchTab('summary')">📊 Summary</button>
-        <button class="tab-btn"        id="ap-tab-btn-supplier" onclick="APModule.switchTab('supplier')">🏭 Supplier</button>
+        <button class="tab-btn active" id="ap-tab-btn-list"     onclick="APModule.switchTab('list')">${Icons.use('clipboard',{size:12})} Transaksi AP</button>
+        <button class="tab-btn"        id="ap-tab-btn-payment"  onclick="APModule.switchTab('payment')">${Icons.use('credit-card',{size:12})} Vendor AP Payment</button>
+        <button class="tab-btn"        id="ap-tab-btn-summary"  onclick="APModule.switchTab('summary')">${Icons.use('bar-chart',{size:12})} Summary</button>
+        <button class="tab-btn"        id="ap-tab-btn-supplier" onclick="APModule.switchTab('supplier')">${Icons.use('briefcase',{size:12})} Supplier</button>
       </div>
       <div id="ap-tab-list"></div>
       <div id="ap-tab-payment" class="hidden"></div>
@@ -309,8 +309,8 @@ const APModule = (() => {
       const badge  = '<span style="background:'+badgeC+'15;color:'+badgeC+';padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600">'+st+'</span>';
       const acts = canEdit
   ? '<td style="padding:8px 16px;text-align:center"><div style="display:flex;gap:4px;justify-content:center">'
-          +'<button onclick="APModule.apStartEdit(this.dataset.id)" data-id="'+r.id+'" style="padding:3px 6px;border-radius:4px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:10px" title="Edit">✏️</button>'
-          +'<button onclick="APModule._deleteAP(this.dataset.id)" data-id="'+r.id+'" style="padding:3px 6px;border-radius:4px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:10px" title="Hapus">🗑️</button>'
+          +'<button onclick="APModule.apStartEdit(this.dataset.id)" data-id="'+r.id+'" style="padding:3px 6px;border-radius:4px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:10px" title="Edit">'+Icons.use('edit',{size:11})+'</button>'
+          +'<button onclick="APModule._deleteAP(this.dataset.id)" data-id="'+r.id+'" style="padding:3px 6px;border-radius:4px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:10px" title="Hapus">'+Icons.use('trash',{size:11})+'</button>'
     +'</div></td>'
   : '<td></td>';
 
@@ -520,12 +520,12 @@ const APModule = (() => {
             <div>
               <div style="font-weight:700;font-size:13px">${Utils.esc(s.nama||'-')}</div>
               <div style="font-size:11px;color:var(--text-3);margin-top:2px">
-                ${s.alamat ? '<span>📍 '+Utils.esc(s.alamat)+'</span> · ' : ''}
-                ${s.noHp   ? '<span>📞 '+Utils.esc(s.noHp)+'</span> · '   : ''}
-                ${s.email  ? '<span>✉️ '+Utils.esc(s.email)+'</span>'      : ''}
+                ${s.alamat ? '<span>'+Icons.use('map-pin',{size:10})+' '+Utils.esc(s.alamat)+'</span> · ' : ''}
+                ${s.noHp   ? '<span>'+Icons.use('phone',{size:10})+' '+Utils.esc(s.noHp)+'</span> · '   : ''}
+                ${s.email  ? '<span>'+Icons.use('mail',{size:10})+' '+Utils.esc(s.email)+'</span>'      : ''}
               </div>
               ${s.bank||s.noRek ? `<div style="font-size:11px;color:var(--text-3);margin-top:2px">
-                🏦 ${Utils.esc(s.bank||'')} ${Utils.esc(s.noRek||'')}
+                ${Icons.use('credit-card',{size:10})} ${Utils.esc(s.bank||'')} ${Utils.esc(s.noRek||'')}
               </div>` : ''}
             </div>
             <div style="display:flex;gap:4px">
@@ -787,7 +787,7 @@ const APModule = (() => {
                 <td style="font-family:var(--font-mono);font-weight:700;text-align:center">${Utils.esc(s.supplierCode||'-')}</td>
                 <td>
                   <div style="font-weight:700">${Utils.esc(s.nama||'-')}</div>
-                  ${s.alamat ? `<div style="font-size:11px;color:var(--text-3)">📍 ${Utils.esc(s.alamat)}</div>` : ''}
+                  ${s.alamat ? `<div style="font-size:11px;color:var(--text-3)">${Icons.use('map-pin',{size:10})} ${Utils.esc(s.alamat)}</div>` : ''}
                 </td>
                 <td><span class="badge badge-neutral">${Utils.esc(s.data?.bidang||s.kategori||'-')}</span></td>
                 <td class="text-muted">${Utils.esc(s.kontak||s.data?.hp||s.noHp||'-')}</td>
@@ -827,7 +827,7 @@ const APModule = (() => {
     const mid        = Utils.uid();
 
     Modal.open({ id: mid,
-      title: '🏭 Detail Supplier',
+      title: `${Icons.use('briefcase',{size:15})} Detail Supplier`,
       size: 'modal-lg',
       body: `
         <!-- Header supplier -->
@@ -839,7 +839,7 @@ const APModule = (() => {
           </div>
           <div style="flex:1">
             <div style="font-size:18px;font-weight:700;color:var(--heading)">${Utils.esc(s.nama||'')}</div>
-            <div style="font-size:12px;color:var(--text-3)">${Utils.esc(s.kategori||'')} ${s.alamat?'· 📍'+Utils.esc(s.alamat):''}</div>
+            <div style="font-size:12px;color:var(--text-3)">${Utils.esc(s.kategori||'')} ${s.alamat?'· '+Icons.use('map-pin',{size:10})+' '+Utils.esc(s.alamat):''}</div>
           </div>
           <div style="text-align:right">
             <div style="font-size:10px;color:var(--text-3)">Sisa Hutang</div>
@@ -1583,8 +1583,8 @@ const APModule = (() => {
     const p = 'padding:6px 8px;';
     return '<tr id="ap-row-'+eid+'" style="background:rgba(99,102,241,.06);outline:2px solid var(--primary);outline-offset:-1px">'
       +'<td style="'+p+'text-align:center"><div style="display:flex;gap:2px;justify-content:center">'
-        +'<button onclick="event.stopPropagation();APModule._apCommit(\''+eid+'\')" style="width:20px;height:20px;border-radius:4px;border:1px solid #10b981;background:rgba(16,185,129,.1);cursor:pointer;color:#10b981;font-size:11px;display:flex;align-items:center;justify-content:center" title="Simpan">✓</button>'
-        +'<button onclick="event.stopPropagation();APModule._apCancel(\''+eid+'\')" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border);background:transparent;cursor:pointer;color:var(--text-3);font-size:11px;display:flex;align-items:center;justify-content:center" title="Batal">✕</button>'
+        +'<button onclick="event.stopPropagation();APModule._apCommit(\''+eid+'\')" style="width:20px;height:20px;border-radius:4px;border:1px solid #10b981;background:rgba(16,185,129,.1);cursor:pointer;color:#10b981;font-size:11px;display:flex;align-items:center;justify-content:center" title="Simpan">'+Icons.use('check',{size:11})+'</button>'
+        +'<button onclick="event.stopPropagation();APModule._apCancel(\''+eid+'\')" style="width:20px;height:20px;border-radius:4px;border:1px solid var(--border);background:transparent;cursor:pointer;color:var(--text-3);font-size:11px;display:flex;align-items:center;justify-content:center" title="Batal">'+Icons.use('x',{size:11})+'</button>'
       +'</div></td>'
       +'<td style="'+p+'">'+inp('tgl',r.tgl,'date')+'</td>'
       +'<td style="'+p+'"><select data-f="supplier" data-eid="'+eid+'" onkeydown="APModule._apKey(event)" style="width:100%;border:none;outline:none;background:transparent;font-size:12px;padding:0 4px">'+supOpts+'</select></td>'
@@ -1761,7 +1761,7 @@ const APModule = (() => {
         <!-- Per Vendor Chart -->
         <div style="background:var(--surface2);border-radius:14px;padding:20px;border:.5px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,.08)">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-            <div style="font-size:13px;font-weight:700;color:var(--text)">📊 AP per Vendor</div>
+            <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:5px">${Icons.use('bar-chart',{size:13})} AP per Vendor</div>
             <div style="font-size:10px;color:var(--text-3)">${vendors.length} vendor · ${fmtFull(vendorTotal)}</div>
           </div>
           ${vendors.length === 0 ? `<div style="text-align:center;padding:24px;color:var(--text-3);font-size:12px">Belum ada AP dengan vendor</div>` : ''}
@@ -1780,8 +1780,8 @@ const APModule = (() => {
                 <div style="background:${VENDOR_COLORS[i%VENDOR_COLORS.length]};height:8px;border-radius:6px;width:${pct(v.total,maxV)}%;transition:width .5s"></div>
               </div>
               <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap">
-                <span style="font-size:10px;color:#10b981">✓ ${fmtRp(v.paid)}</span>
-                ${v.unpaid>0?'<span style="font-size:10px;color:#ef4444">⚠ '+fmtRp(v.unpaid)+'</span>':''}
+                <span style="font-size:10px;color:#10b981">${Icons.use('check',{size:9})} ${fmtRp(v.paid)}</span>
+                ${v.unpaid>0?'<span style="font-size:10px;color:#ef4444">'+Icons.use('alert-triangle',{size:9})+' '+fmtRp(v.unpaid)+'</span>':''}
               </div>
             </div>
           `).join('')}
@@ -1790,7 +1790,7 @@ const APModule = (() => {
 
         <!-- Per Bulan Table -->
         <div style="background:var(--surface2);border-radius:14px;padding:20px;border:.5px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,.08)">
-          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px">📅 AP per Bulan</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:5px">${Icons.use('calendar',{size:13})} AP per Bulan</div>
           <table style="width:100%;border-collapse:collapse;font-size:12px">
             <thead>
               <tr style="border-bottom:1px solid var(--border)">
@@ -1834,7 +1834,7 @@ const APModule = (() => {
       <div style="background:var(--surface2);border-radius:14px;padding:20px;border:.5px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:20px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
           <div>
-            <div style="font-size:13px;font-weight:700;color:var(--text)">📦 AP Tanpa Vendor (Item / Utilities)</div>
+            <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:5px">${Icons.use('package',{size:13})} AP Tanpa Vendor (Item / Utilities)</div>
             <div style="font-size:10px;color:var(--text-3);margin-top:2px;font-style:italic">Entry yg tidak punya vendor jelas — biasanya gas/listrik/air/sewa/dll. Edit AP untuk tambah vendor.</div>
           </div>
           <div style="font-size:10px;color:var(--text-3)">${items.length} item · ${fmtFull(itemTotal)}</div>
@@ -1855,8 +1855,8 @@ const APModule = (() => {
                 <div style="background:#10b981;height:5px;border-radius:4px;width:${pct(it.paid,it.total)}%"></div>
               </div>
               <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:9px">
-                <span style="color:#10b981">✓ ${fmtRp(it.paid)}</span>
-                ${it.unpaid>0?'<span style="color:#ef4444">⚠ '+fmtRp(it.unpaid)+'</span>':'<span style="color:var(--text-3)">lunas</span>'}
+                <span style="color:#10b981">${Icons.use('check',{size:9})} ${fmtRp(it.paid)}</span>
+                ${it.unpaid>0?'<span style="color:#ef4444">'+Icons.use('alert-triangle',{size:9})+' '+fmtRp(it.unpaid)+'</span>':'<span style="color:var(--text-3)">lunas</span>'}
               </div>
             </div>
           `).join('')}
@@ -1866,7 +1866,7 @@ const APModule = (() => {
 
       <!-- Detail tabel per vendor -->
       <div style="background:var(--surface2);border-radius:14px;padding:20px;border:.5px solid var(--border)">
-        <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px">📋 Detail AP per Vendor & Bulan</div>
+        <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:5px">${Icons.use('clipboard',{size:13})} Detail AP per Vendor & Bulan</div>
         <div style="overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:600px">
             <thead>
@@ -1929,13 +1929,13 @@ const APModule = (() => {
     if (scope === 'vendor') {
       const v = String(arg1||'');
       filtered = data.filter(r => String(r.vendor||r.supplier_nama||r.supplier||'').trim() === v);
-      title = '🏢 ' + Utils.esc(v);
+      title = Icons.use('briefcase',{size:15}) + ' ' + Utils.esc(v);
     } else if (scope === 'bulan') {
       const b = String(arg1||'');
       filtered = data.filter(r => (r.tgl_transaksi||r.tgl||'').substring(0,7) === b);
       const MONTHS = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
       const [y,m] = b.split('-');
-      title = '📅 ' + (MONTHS[parseInt(m)]||m) + ' ' + Utils.esc(y);
+      title = Icons.use('calendar',{size:15}) + ' ' + (MONTHS[parseInt(m)]||m) + ' ' + Utils.esc(y);
     } else if (scope === 'item') {
       const itLabel = String(arg1||'');
       filtered = data.filter(r => {
@@ -1945,7 +1945,7 @@ const APModule = (() => {
         const itemKey = itemRaw.length > 60 ? itemRaw.substring(0,57)+'…' : itemRaw;
         return itemKey === itLabel;
       });
-      title = '📦 ' + Utils.esc(itLabel);
+      title = Icons.use('package',{size:15}) + ' ' + Utils.esc(itLabel);
     } else if (scope === 'vendor-bulan') {
       const v = String(arg1||''); const b = String(arg2||'');
       filtered = data.filter(r =>
@@ -1954,7 +1954,7 @@ const APModule = (() => {
       );
       const MONTHS = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];
       const [y,m] = b.split('-');
-      title = '🏢 ' + Utils.esc(v) + ' · ' + (MONTHS[parseInt(m)]||m) + ' ' + Utils.esc(y);
+      title = Icons.use('briefcase',{size:15}) + ' ' + Utils.esc(v) + ' · ' + (MONTHS[parseInt(m)]||m) + ' ' + Utils.esc(y);
     } else return;
 
     filtered.sort((a,b)=> (a.tgl_transaksi||a.tgl||'').localeCompare(b.tgl_transaksi||b.tgl||''));

@@ -96,13 +96,13 @@ const InvoiceModule = (() => {
   }
   function _statusBadge(inv) {
     const s = inv.status;
-    if (s === 'Paid') return `<span class="inv-b paid">✓ Lunas</span>`;
+    if (s === 'Paid') return `<span class="inv-b paid">${Icons.use('check',{size:10})} Lunas</span>`;
     const d = _daysLeft(inv.tglBayar);
-    if (d === null || d === undefined) return `<span class="inv-b info">⏱ Pending</span>`;
-    if (d < 0)  return `<span class="inv-b overdue">⚠ ${Math.abs(d)} hr terlambat</span>`;
-    if (d === 0) return `<span class="inv-b urgent">⏱ Jatuh tempo hari ini!</span>`;
+    if (d === null || d === undefined) return `<span class="inv-b info">${Icons.use('clock',{size:10})} Pending</span>`;
+    if (d < 0)  return `<span class="inv-b overdue">${Icons.use('alert-triangle',{size:10})} ${Math.abs(d)} hr terlambat</span>`;
+    if (d === 0) return `<span class="inv-b urgent">${Icons.use('clock',{size:10})} Jatuh tempo hari ini!</span>`;
     const cls = d <= 3 ? 'urgent' : d <= 7 ? 'warn' : 'info';
-    return `<span class="inv-b ${cls}">⏱ ${d} hari lagi</span>`;
+    return `<span class="inv-b ${cls}">${Icons.use('clock',{size:10})} ${d} hari lagi</span>`;
   }
   function _fmtDate(s) {
     if (!s) return '-';
@@ -320,7 +320,7 @@ const InvoiceModule = (() => {
       <div class="inv-stat" style="--c:#ef4444">
         <div class="inv-stat-label">Overdue</div>
         <div class="inv-stat-val">${overdue > 0 ? _rp(totalOverdue) : '—'}</div>
-        <div class="inv-stat-sub">${overdue > 0 ? overdue+' invoice melewati jatuh tempo' : 'Tidak ada overdue ✓'}</div>
+        <div class="inv-stat-sub">${overdue > 0 ? overdue+' invoice melewati jatuh tempo' : `Tidak ada overdue ${Icons.use('check',{size:10})}`}</div>
       </div>
       <div class="inv-stat" style="--c:#10b981">
         <div class="inv-stat-label">Soon Due ≤15 Hari</div>
@@ -331,16 +331,16 @@ const InvoiceModule = (() => {
 
     <div class="inv-tabs">
       <button class="inv-tab ${_tab==='ar'?'active':''}" onclick="InvoiceModule.switchTab('ar')">
-        📋 Daftar AR <div class="cnt"><span>${_invoices.length}</span></div>
+        ${Icons.use('clipboard',{size:13})} Daftar AR <div class="cnt"><span>${_invoices.length}</span></div>
       </button>
       <button class="inv-tab ${_tab==='summary'?'active':''}" onclick="InvoiceModule.switchTab('summary')">
-        📊 Summary Bulanan
+        ${Icons.use('bar-chart',{size:13})} Summary Bulanan
       </button>
       <button class="inv-tab ${_tab==='overdue'?'active':''}" onclick="InvoiceModule.switchTab('overdue')">
-        ⚠️ Overdue ${overdue>0?`<div class="cnt"><span>${overdue}</span></div>`:''}
+        ${Icons.use('alert-triangle',{size:13})} Overdue ${overdue>0?`<div class="cnt"><span>${overdue}</span></div>`:''}
       </button>
       <button class="inv-tab ${_tab==='soon'?'active':''}" onclick="InvoiceModule.switchTab('soon')">
-        🔔 Soon Due <div class="cnt"><span>${soonCnt}</span></div>
+        ${Icons.use('bell',{size:13})} Soon Due <div class="cnt"><span>${soonCnt}</span></div>
       </button>
     </div>
     <div class="inv-card" id="inv-content">${_renderTabContent()}</div>`;
@@ -403,9 +403,9 @@ const InvoiceModule = (() => {
       <button onclick="InvoiceModule.reArrangeAR()" title="Urutkan berdasarkan tanggal" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text-3);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M3 6h18M3 12h12M3 18h6"/></svg>Re-arrange</button>
       <span style="font-size:11px;color:var(--text-3);margin-left:auto">
         ${list.length} inv &nbsp;·&nbsp;
-        <span style="color:#10b981">✓${paid}</span> &nbsp;·&nbsp;
-        <span style="color:#6366f1">⏱${unpaid}</span>
-        ${overdue?` &nbsp;·&nbsp; <span style="color:#ef4444">⚠${overdue}</span>`:''}
+        <span style="color:#10b981;display:inline-flex;align-items:center;gap:2px">${Icons.use('check',{size:10})}${paid}</span> &nbsp;·&nbsp;
+        <span style="color:#6366f1;display:inline-flex;align-items:center;gap:2px">${Icons.use('clock',{size:10})}${unpaid}</span>
+        ${overdue?` &nbsp;·&nbsp; <span style="color:#ef4444;display:inline-flex;align-items:center;gap:2px">${Icons.use('alert-triangle',{size:10})}${overdue}</span>`:''}
       </span>
     </div>
     <div class="inv-scroll">
@@ -466,7 +466,7 @@ const InvoiceModule = (() => {
     return `
     <div style="padding:16px">
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px">
-        <div style="padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);border-bottom:1px solid var(--border)">📅 Summary Bulanan</div>
+        <div style="padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:5px">${Icons.use('calendar',{size:11})} Summary Bulanan</div>
         <div class="inv-scroll">
           <table style="width:100%;border-collapse:collapse;font-size:11px;min-width:600px">
             <thead>
@@ -508,7 +508,7 @@ const InvoiceModule = (() => {
       </div>
 
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden">
-        <div style="padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);border-bottom:1px solid var(--border)">🏆 Kontribusi Client</div>
+        <div style="padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:5px">${Icons.use('award',{size:11})} Kontribusi Client</div>
         ${clients.map((c,i) => {
           const pct = totalOmz > 0 ? Math.round(c.omzet/totalOmz*100) : 0;
           const w   = Math.min(pct*1.5, 100);
@@ -532,7 +532,7 @@ const InvoiceModule = (() => {
     const overdueList = _getOverdue();
     if (!overdueList.length) {
       return `<div style="padding:48px;text-align:center">
-        <div style="font-size:48px;margin-bottom:12px">✅</div>
+        <div style="margin-bottom:12px;color:var(--success)">${Icons.use('check',{size:40})}</div>
         <div style="font-size:16px;font-weight:700;color:var(--text)">Tidak Ada Invoice Overdue</div>
         <div style="font-size:12px;color:var(--text-3);margin-top:6px">Semua invoice dalam kondisi baik</div>
       </div>`;
@@ -540,8 +540,8 @@ const InvoiceModule = (() => {
     const total = overdueList.reduce((s,i)=>s+i.sisa,0);
     return `
     <div class="inv-toolbar">
-      <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:8px 14px;font-size:11px;color:#ef4444;font-weight:600">
-        ⚠️ ${overdueList.length} invoice melewati jatuh tempo — Total: <strong>${_rp(total)}</strong>
+      <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:8px 14px;font-size:11px;color:#ef4444;font-weight:600;display:flex;align-items:center;gap:6px">
+        ${Icons.use('alert-triangle',{size:13})} ${overdueList.length} invoice melewati jatuh tempo — Total: <strong>${_rp(total)}</strong>
       </div>
     </div>
     <div class="inv-scroll">
@@ -585,8 +585,8 @@ const InvoiceModule = (() => {
     const total = soonList.reduce((s,i)=>s+i.sisa,0);
     return `
     <div class="inv-toolbar">
-      <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:8px 14px;font-size:11px;color:#f59e0b;font-weight:600">
-        🔔 ${soonList.length} invoice jatuh tempo dalam 15 hari — Total: <strong>${_rp(total)}</strong>
+      <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:8px 14px;font-size:11px;color:#f59e0b;font-weight:600;display:flex;align-items:center;gap:6px">
+        ${Icons.use('bell',{size:13})} ${soonList.length} invoice jatuh tempo dalam 15 hari — Total: <strong>${_rp(total)}</strong>
       </div>
     </div>
     <div class="inv-scroll">
@@ -749,7 +749,7 @@ const InvoiceModule = (() => {
         <div id="rekap-changed-badge" style="display:none;margin-top:6px;padding:6px 10px;
           background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:6px;
           font-size:11px;color:#f59e0b">
-          ⚠ Ada perubahan — nomor invoice akan direvisi saat disimpan
+          ${Icons.use('alert-triangle',{size:12})} Ada perubahan — nomor invoice akan direvisi saat disimpan
         </div>
       </div>
     ` : '';
@@ -758,7 +758,7 @@ const InvoiceModule = (() => {
     window._beccaDetailModalId = _detailModalId;
     Modal.open({
       id: _detailModalId,
-      title: '🧾 Detail Invoice',
+      title: `${Icons.use('file-text',{size:15})} Detail Invoice`,
       size: 'modal-xl',
       body: `
         <style>
@@ -785,7 +785,7 @@ const InvoiceModule = (() => {
             ${inv.invoiceNum&&inv.invoiceNum.match(/R+$/) ? `
               <div style="margin-top:6px;padding:4px 8px;background:rgba(245,158,11,.1);
                 border:1px solid rgba(245,158,11,.3);border-radius:5px;font-size:10px;color:#f59e0b">
-                ⚠ Sudah direvisi ${inv.invoiceNum.match(/R+$/)[0].length}x
+                ${Icons.use('alert-triangle',{size:10})} Sudah direvisi ${inv.invoiceNum.match(/R+$/)[0].length}x
               </div>` : ''}
           </div>
           <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px">
@@ -809,7 +809,7 @@ const InvoiceModule = (() => {
 
         <!-- Payment edit -->
         <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:10px">💳 Edit Pembayaran</div>
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:10px;display:flex;align-items:center;gap:5px">${Icons.use('credit-card',{size:11})} Edit Pembayaran</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
             <div>
               <label style="font-size:10px;font-weight:700;color:var(--text-3);display:block;margin-bottom:4px">Total Terbayar (Rp)</label>
@@ -824,7 +824,7 @@ const InvoiceModule = (() => {
           </div>
           <button class="btn btn-primary" onclick="InvoiceModule.savePayment('${inv.id||inv.invoiceNum}')"
             style="width:100%;padding:9px">
-            💾 Simpan Pembayaran
+            ${Icons.use('save',{size:13})} Simpan Pembayaran
           </button>
         </div>
 
@@ -833,7 +833,7 @@ const InvoiceModule = (() => {
           <button class="btn btn-ghost" onclick="Modal.close(window._beccaDetailModalId)">Tutup</button>
           <button class="btn" onclick="InvoiceModule._sendEmail('${inv.id||inv.invoiceNum}')"
             style="background:rgba(16,185,129,.1);color:#10b981;border:1px solid rgba(16,185,129,.35)">
-            ✉ Kirim Email
+            ${Icons.use('mail',{size:13})} Kirim Email
           </button>
           <button class="btn" onclick="InvoiceModule._sendWA('${inv.id||inv.invoiceNum}')"
             style="background:rgba(37,211,102,.12);color:#25d366;border:1px solid rgba(37,211,102,.4)" title="Kirim ke WhatsApp">
@@ -842,17 +842,17 @@ const InvoiceModule = (() => {
           </button>
           <button class="btn" onclick="InvoiceModule._printFromDetail('${inv.id||inv.invoiceNum}')"
             style="background:rgba(99,102,241,.1);color:#6366f1;border:1px solid rgba(99,102,241,.35)">
-            🖨 Cetak / PDF
+            ${Icons.use('print',{size:13})} Cetak / PDF
           </button>
           <button class="btn" onclick="InvoiceModule.deleteInv('${inv.id||inv.invoiceNum}')"
             style="background:rgba(239,68,68,.08);color:#ef4444;border:1px solid rgba(239,68,68,.3)">
-            🗑 Hapus
+            ${Icons.use('trash',{size:13})} Hapus
           </button>
           ${isFromOrder ? `
           <button class="btn" id="btn-simpan-revisi"
             onclick="InvoiceModule.reviseInv('${inv.id||inv.invoiceNum}')"
             style="background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.35);opacity:.4;pointer-events:none">
-            💾 Simpan Revisi
+            ${Icons.use('save',{size:13})} Simpan Revisi
           </button>` : ''}
         </div>`,
       buttons: []
@@ -1115,7 +1115,7 @@ www.pangan.co.id`;
     const emailModalId = Utils.uid();
     Modal.open({
       id: emailModalId,
-      title: '✉ Kirim Invoice via Email',
+      title: `${Icons.use('mail',{size:15})} Kirim Invoice via Email`,
       size: 'modal-lg',
       body: `
         <div style="margin-bottom:14px">
@@ -1135,7 +1135,7 @@ www.pangan.co.id`;
             value="${Utils.esc(custEmail)}"
             placeholder="finance@perusahaan.com"
             style="font-family:var(--font-mono)">
-          ${!custEmail ? '<div style="font-size:10px;color:#f59e0b;margin-top:4px">⚠ Email customer belum diisi di data Customer</div>' : ''}
+          ${!custEmail ? `<div style="font-size:10px;color:#f59e0b;margin-top:4px">${Icons.use('alert-triangle',{size:10})} Email customer belum diisi di data Customer</div>` : ''}
         </div>
         <div class="form-group">
           <label class="form-label">CC (opsional)</label>
@@ -1148,12 +1148,12 @@ www.pangan.co.id`;
           <div style="font-size:11px;font-family:var(--font-mono);color:var(--text)">Invoice #${Utils.esc(inv.invoiceNum)} — ${Utils.esc(inv.customer)} — Periode ${periodeStr}</div>
         </div>
         <div style="margin-top:12px;padding:10px 14px;background:rgba(99,102,241,.05);border:1px solid rgba(99,102,241,.2);border-radius:8px;font-size:10px;color:var(--text-3)">
-          💡 Email akan dibuka di aplikasi email default kamu (Gmail, Outlook, dll). Kamu bisa review dan kirim dari sana. Lampirkan PDF invoice secara manual jika diperlukan.
+          ${Icons.use('lightbulb',{size:11})} Email akan dibuka di aplikasi email default kamu (Gmail, Outlook, dll). Kamu bisa review dan kirim dari sana. Lampirkan PDF invoice secara manual jika diperlukan.
         </div>`,
       footer: `
         <button class="btn btn-ghost" onclick="Modal.close('${emailModalId}')">Batal</button>
         <button class="btn btn-primary" onclick="InvoiceModule._doSendEmail('${emailModalId}')">
-          ✉ Buka di Email
+          ${Icons.use('mail',{size:13})} Buka di Email
         </button>`
     });
   }
@@ -1742,7 +1742,7 @@ Terima kasih.
     }
 
     if (!list.length && !extraList.length) {
-      area.innerHTML = '<div style="color:#f59e0b;text-align:center;padding:20px">⚠ Tidak ada order yang belum di-invoice untuk filter ini</div>';
+      area.innerHTML = `<div style="color:#f59e0b;text-align:center;padding:20px">${Icons.use('alert-triangle',{size:13})} Tidak ada order yang belum di-invoice untuk filter ini</div>`;
       return;
     }
 
@@ -2020,7 +2020,7 @@ Terima kasih.
     const totalQty = _ORDER_COLS.reduce((s,col) => s + (tots[col.key]||0), 0);
     if (subtotal === 0 && totalQty > 0) {
       const ok = await Modal.confirm({
-        title: '⚠ Subtotal Rp0',
+        title: 'Subtotal Rp0',
         message: `Order punya qty (${totalQty}) tapi harga customer <strong>${cust}</strong> menghasilkan subtotal <strong>Rp0</strong>.<br><br>Kemungkinan harga belum diisi di data Customer, atau nama customer baru-baru ini diganti. Lanjutkan tetap membuat invoice Rp0?`,
         confirmText: 'Tetap Lanjutkan',
         danger: true,

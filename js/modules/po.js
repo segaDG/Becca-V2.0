@@ -131,7 +131,7 @@ else { window.POModule = (() => {
     if (!reqs.length) { wrap.innerHTML = ''; return; }
     wrap.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:700;color:var(--text)">📬 Request Barang</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text);display:inline-flex;align-items:center;gap:5px">${Icons.use('mail',{size:13})} Request Barang</span>
         <span style="font-size:11px;background:rgba(99,102,241,.12);color:#6366f1;padding:2px 8px;border-radius:10px;font-weight:700">${reqs.length} pending</span>
         <button onclick="POModule._toggleReqInfo(this)" title="Panduan tindakan"
           style="width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(99,102,241,.55);background:transparent;color:#6366f1;font-size:10px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;font-style:italic;line-height:1">i</button>
@@ -149,12 +149,12 @@ else { window.POModule = (() => {
             <button onclick="POModule._approveRequestModal('${r.id}')"
               style="width:100%;padding:5px;border:1px solid rgba(99,102,241,.5);border-radius:7px;background:rgba(99,102,241,.08);color:#6366f1;font-size:11px;font-weight:700;cursor:pointer;transition:background .15s"
               onmouseover="this.style.background='rgba(99,102,241,.18)'" onmouseout="this.style.background='rgba(99,102,241,.08)'">
-              ✓ Setujui → Belanja Pasar
+              ${Icons.use('check',{size:12})} Setujui → Belanja Pasar
             </button>
             <button onclick="POModule._rejectRequestModal('${r.id}')"
               style="width:100%;padding:5px;border:1px solid rgba(239,68,68,.3);border-radius:7px;background:rgba(239,68,68,.05);color:#ef4444;font-size:11px;font-weight:600;cursor:pointer;margin-top:5px;transition:background .15s"
               onmouseover="this.style.background='rgba(239,68,68,.12)'" onmouseout="this.style.background='rgba(239,68,68,.05)'">
-              ✕ Tolak
+              ${Icons.use('x',{size:12})} Tolak
             </button>
           </div>`).join('')}
       </div>`;
@@ -174,7 +174,7 @@ else { window.POModule = (() => {
     window._reqApproveMid = mid;
     Modal.open({
       id: mid,
-      title: '✓ Setujui Request ke Belanja Pasar',
+      title: `${Icons.use('check',{size:15})} Setujui Request ke Belanja Pasar`,
       size: 'modal-sm',
       body: `
         <div style="margin-bottom:12px;background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.2);border-radius:8px;padding:10px 12px">
@@ -281,11 +281,11 @@ else { window.POModule = (() => {
     pop.innerHTML = `
       <div style="font-weight:700;color:var(--text,#111);font-size:13px;margin-bottom:10px">Panduan Tindakan</div>
       <div style="margin-bottom:8px;padding:8px 10px;background:rgba(99,102,241,.06);border-radius:7px;border-left:3px solid #6366f1">
-        <div style="font-weight:700;color:#6366f1;margin-bottom:3px">✓ Setujui → Belanja Pasar</div>
+        <div style="font-weight:700;color:#6366f1;margin-bottom:3px">${Icons.use('check',{size:12})} Setujui → Belanja Pasar</div>
         <div style="color:var(--text-2,#555)">Permintaan disetujui dan barang dimasukkan ke dalam daftar Belanja Pasar. Jumlah barang yang diminta otomatis tercatat di kolom Supplier.</div>
       </div>
       <div style="padding:8px 10px;background:rgba(239,68,68,.05);border-radius:7px;border-left:3px solid #ef4444">
-        <div style="font-weight:700;color:#ef4444;margin-bottom:3px">✕ Tolak</div>
+        <div style="font-weight:700;color:#ef4444;margin-bottom:3px">${Icons.use('x',{size:12})} Tolak</div>
         <div style="color:var(--text-2,#555)">Permintaan ditolak. Anda wajib mengisi alasan penolakan. Pemohon akan mendapat pemberitahuan di <strong>Form Produksi</strong> dan tab <strong>Ajukan Request</strong> pada halaman Inventory.</div>
       </div>`;
     document.body.appendChild(pop);
@@ -339,7 +339,7 @@ else { window.POModule = (() => {
     window._reqRejectMid = mid;
     Modal.open({
       id: mid,
-      title: '✕ Tolak Request Barang',
+      title: `${Icons.use('x',{size:15})} Tolak Request Barang`,
       size: 'modal-sm',
       body: `
         <div style="margin-bottom:12px;background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:10px 12px">
@@ -390,7 +390,7 @@ else { window.POModule = (() => {
     // Supplier cards container — di-populate async setelah fetch BP docs
     const supplierCardsHtml = tab === 'active' ? `<div id="po-supplier-cards" style="margin-bottom:14px"></div>` : '';
     if (!list.length) {
-      el.innerHTML = `${supplierCardsHtml}<div style="text-align:center;padding:48px;color:var(--text-3)"><div style="font-size:32px;margin-bottom:8px">📋</div>${tab==='arsip'?'Belum ada arsip':'Belum ada anggaran'}</div>`;
+      el.innerHTML = `${supplierCardsHtml}<div style="text-align:center;padding:48px;color:var(--text-3)"><div style="margin-bottom:8px">${Icons.use('clipboard',{size:32})}</div>${tab==='arsip'?'Belum ada arsip':'Belum ada anggaran'}</div>`;
       if (tab === 'active') _renderSupplierCards();
       return;
     }
@@ -420,8 +420,8 @@ else { window.POModule = (() => {
               <span style="font-size:12px;font-weight:700;color:${isSelesai?'#64748b':'#dc2626'};font-family:var(--font-mono)">${Utils.esc(d.nomorEstimasi||'')}</span>
               <span style="font-size:11px;color:var(--text-3)">${Utils.esc(d.periode||'-')}</span>
               ${isSelesai ? '<span style="font-size:9px;background:rgba(100,116,139,.15);color:#64748b;padding:1px 6px;border-radius:10px;font-weight:700">Selesai</span>' : ''}
-              ${isConfirmed?'<span style="font-size:9px;background:rgba(16,185,129,.12);color:#10b981;padding:1px 6px;border-radius:10px;font-weight:700">✓ Confirmed</span>':''}
-              ${!isConfirmed && d.pendingFinance ? '<span style="font-size:9px;background:rgba(245,158,11,.12);color:#f59e0b;padding:1px 6px;border-radius:10px;font-weight:700">⏳ Pending Finance</span>' : ''}
+              ${isConfirmed?`<span style="font-size:9px;background:rgba(16,185,129,.12);color:#10b981;padding:1px 6px;border-radius:10px;font-weight:700">${Icons.use('check',{size:9})} Confirmed</span>`:''}
+              ${!isConfirmed && d.pendingFinance ? `<span style="font-size:9px;background:rgba(245,158,11,.12);color:#f59e0b;padding:1px 6px;border-radius:10px;font-weight:700">${Icons.use('clock',{size:9})} Pending Finance</span>` : ''}
               ${d.status==='arsip'?'<span style="font-size:9px;background:rgba(100,116,139,.1);color:var(--text-3);padding:1px 6px;border-radius:10px;font-weight:600">Arsip</span>':''}
             </div>
             <span style="font-size:11px;color:var(--text-3)">Oleh: ${Utils.esc(d.namaPetugas||'-')}</span>
@@ -431,7 +431,7 @@ else { window.POModule = (() => {
             ${sisaPrev ? `<span>Sisa Prev: <strong style="color:#10b981">${rp(sisaPrev)}</strong></span>` : ''}
             ${requestDana > 0 ? `<span>Request: <strong style="color:#6366f1">${rp(requestDana)}</strong></span>` : ''}
             ${hasReal ? `<span>Sisa: <strong style="color:${sisaReal>=0?'#10b981':'#ef4444'}">${(sisaReal<0?'- ':'')+rp(Math.abs(sisaReal))}</strong></span>` : ''}
-            ${hasReal ? `<span>Selisih: <strong style="color:${selisih===0?'#10b981':selisih>0?'#f59e0b':'#ef4444'}">${selisih===0?'Rp 0 ✓':(selisih>0?'+':'-')+rp(Math.abs(selisih))}</strong></span>` : ''}
+            ${hasReal ? `<span>Selisih: <strong style="color:${selisih===0?'#10b981':selisih>0?'#f59e0b':'#ef4444'}">${selisih===0?`Rp 0 ${Icons.use('check',{size:11})}`:(selisih>0?'+':'-')+rp(Math.abs(selisih))}</strong></span>` : ''}
             <span>Items: <strong>${(d.items||[]).filter(it=>it.namaBarang).length}</strong></span>
           </div>
         </div>`;
@@ -459,7 +459,7 @@ else { window.POModule = (() => {
 
     wrap.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:700;color:var(--text)">📦 Supplier dari Belanja Pasar</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text);display:inline-flex;align-items:center;gap:5px">${Icons.use('package',{size:13})} Supplier dari Belanja Pasar</span>
         <span style="font-size:11px;color:var(--text-3)">${cards.length} dokumen siap di-import ke Anggaran</span>
         <button onclick="POModule._toggleSupplierInfo(this)" title="Informasi Supplier"
           style="width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(217,119,6,.55);background:transparent;color:#d97706;font-size:10px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;font-style:italic;line-height:1">i</button>
@@ -471,7 +471,7 @@ else { window.POModule = (() => {
                onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 12px rgba(245,158,11,.2)'"
                onmouseout="this.style.transform='';this.style.boxShadow=''">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span style="font-size:14px">🏷️</span>
+              <span style="color:#d97706">${Icons.use('tag',{size:13})}</span>
               <span style="font-size:11px;font-weight:700;color:#d97706">SUPPLIER</span>
             </div>
             <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">${c.bp.periode || '-'}</div>
@@ -505,7 +505,7 @@ else { window.POModule = (() => {
     window._supImpMid = mid;
     Modal.open({
       id: mid,
-      title: '📦 Import Supplier ke Anggaran',
+      title: `${Icons.use('package',{size:15})} Import Supplier ke Anggaran`,
       size: 'modal-md',
       body: `
         <div style="margin-bottom:10px;font-size:11px;color:var(--text-3)">
@@ -665,14 +665,14 @@ else { window.POModule = (() => {
         ${canEdit ? `<button onclick="POModule.deleteAnggaran('${id}')" style="padding:6px 12px;border:1px solid rgba(239,68,68,.3);border-radius:7px;background:rgba(239,68,68,.07);color:#ef4444;font-size:12px;cursor:pointer">Hapus</button>` : ''}
         <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
           ${doc.confirmedBy
-            ? `<span style="font-size:11px;background:rgba(16,185,129,.1);color:#10b981;padding:4px 10px;border-radius:20px;font-weight:700">✓ Confirmed by ${doc.confirmedBy}</span>`
+            ? `<span style="font-size:11px;background:rgba(16,185,129,.1);color:#10b981;padding:4px 10px;border-radius:20px;font-weight:700">${Icons.use('check',{size:10})} Confirmed by ${doc.confirmedBy}</span>`
             : doc.pendingFinance
-              ? `<span style="font-size:11px;background:rgba(245,158,11,.1);color:#f59e0b;padding:4px 10px;border-radius:20px;font-weight:600">⏳ Menunggu konfirmasi finance</span>
-                 ${_isFinance() ? `<button onclick="POModule.confirmAnggaran('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#10b981;color:#fff;font-size:12px;cursor:pointer;font-weight:700">✓ Konfirmasi</button>` : ''}`
+              ? `<span style="font-size:11px;background:rgba(245,158,11,.1);color:#f59e0b;padding:4px 10px;border-radius:20px;font-weight:600">${Icons.use('clock',{size:10})} Menunggu konfirmasi finance</span>
+                 ${_isFinance() ? `<button onclick="POModule.confirmAnggaran('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#10b981;color:#fff;font-size:12px;cursor:pointer;font-weight:700">${Icons.use('check',{size:12})} Konfirmasi</button>` : ''}`
               : _isFinance()
-                ? `<button onclick="POModule.confirmAnggaran('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#10b981;color:#fff;font-size:12px;cursor:pointer;font-weight:700">✓ Konfirmasi Finance</button>`
+                ? `<button onclick="POModule.confirmAnggaran('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#10b981;color:#fff;font-size:12px;cursor:pointer;font-weight:700">${Icons.use('check',{size:12})} Konfirmasi Finance</button>`
                 : Auth.can('po','edit')
-                  ? `<button onclick="POModule.ajukanFinance('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#f59e0b;color:#fff;font-size:12px;cursor:pointer;font-weight:700">📩 Ajukan ke Finance</button>`
+                  ? `<button onclick="POModule.ajukanFinance('${id}')" style="padding:6px 14px;border:none;border-radius:7px;background:#f59e0b;color:#fff;font-size:12px;cursor:pointer;font-weight:700">${Icons.use('mail',{size:12})} Ajukan ke Finance</button>`
                   : '<span style="font-size:11px;color:var(--text-3)">Belum dikonfirmasi</span>'}
         </div>
       </div>
@@ -768,7 +768,7 @@ else { window.POModule = (() => {
 
             <tr style="${selisih===0?'background:rgba(16,185,129,.08)':selisih>0?'background:rgba(245,158,11,.08)':'background:rgba(239,68,68,.08)'}"><td colspan="6"></td>
               <td></td>
-              <td style="padding:6px;text-align:right;font-size:11px;font-weight:700">SELISIH${Utils.helpTip('Cash reconciliation = SISA − (Cash + ATM). Idealnya 0 = pencatatan match dengan kas riil. Tidak nol = ada gap (lupa catat, salah input, atau uang fisik tidak match).', 'bottom')} <span id="po-f-selisih" style="font-family:var(--font-mono);font-size:13px;color:${selisih===0?'#10b981':selisih>0?'#f59e0b':'#ef4444'}">${selisih===0?'Rp 0 ✓':(selisih>0?'+':'-')+rpA(Math.abs(selisih))}</span></td>
+              <td style="padding:6px;text-align:right;font-size:11px;font-weight:700">SELISIH${Utils.helpTip('Cash reconciliation = SISA − (Cash + ATM). Idealnya 0 = pencatatan match dengan kas riil. Tidak nol = ada gap (lupa catat, salah input, atau uang fisik tidak match).', 'bottom')} <span id="po-f-selisih" style="font-family:var(--font-mono);font-size:13px;color:${selisih===0?'#10b981':selisih>0?'#f59e0b':'#ef4444'}">${selisih===0?`Rp 0 ${Icons.use('check',{size:11})}`:(selisih>0?'+':'-')+rpA(Math.abs(selisih))}</span></td>
               ${_ak}</tr>
             `;
             })()}
@@ -788,7 +788,7 @@ else { window.POModule = (() => {
       <div id="po-realisasi-kas" style="margin-top:16px">
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.04)">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-            <span style="font-size:14px">💰</span>
+            <span style="color:#10b981">${Icons.use('credit-card',{size:14})}</span>
             <strong style="font-size:13px;color:var(--text)">Realisasi Kas Kecil</strong>
             <span style="font-size:10px;color:var(--text-3);font-style:italic">— pengeluaran kas yg dikaitkan ke anggaran ini</span>
             <span id="po-realisasi-summary" style="margin-left:auto;font-size:11px;color:var(--text-3)">Memuat...</span>
@@ -902,9 +902,9 @@ else { window.POModule = (() => {
       <td style="padding:12px 8px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:11px;background:rgba(71,85,105,.07);color:${t?'var(--text)':'var(--text-3)'}">${t ? rp(t) : ''}</td>
       <td style="padding:12px 8px;font-size:12px;text-align:right;font-family:var(--font-mono);background:rgba(244,63,94,.05)">${a ? rp(a) : ''}</td>
       ${locked ? '' : `<td style="padding:4px;text-align:center;white-space:nowrap">
-        <button onclick="event.stopPropagation();POModule._copyRow('${docId}',${i})" title="Copy" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-3)'">📋</button>
-        <button onclick="event.stopPropagation();POModule._pasteRow('${docId}',${i})" title="Paste di bawah" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--success)'" onmouseout="this.style.color='var(--text-3)'">📥</button>
-        <button onclick="event.stopPropagation();POModule._deleteRow('${docId}',${i})" title="Hapus baris" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-3)'">🗑</button>
+        <button onclick="event.stopPropagation();POModule._copyRow('${docId}',${i})" title="Copy" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-3)'">${Icons.use('clipboard',{size:13})}</button>
+        <button onclick="event.stopPropagation();POModule._pasteRow('${docId}',${i})" title="Paste di bawah" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--success)'" onmouseout="this.style.color='var(--text-3)'">${Icons.use('download',{size:13})}</button>
+        <button onclick="event.stopPropagation();POModule._deleteRow('${docId}',${i})" title="Hapus baris" style="border:none;background:none;cursor:pointer;color:var(--text-3);font-size:11px;padding:2px 4px" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-3)'">${Icons.use('trash',{size:13})}</button>
       </td>`}
     </tr>`;
   }
@@ -1431,7 +1431,7 @@ else { window.POModule = (() => {
             return `<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer">
               <input type="radio" name="bp-pick" value="${bp.id}" style="accent-color:#059669;width:16px;height:16px">
               <div>
-                <div style="font-weight:600;font-size:13px">🛒 ${Utils.esc(bp.periode||'-')}</div>
+                <div style="font-weight:600;font-size:13px">${Icons.use('cart',{size:12})} ${Utils.esc(bp.periode||'-')}</div>
                 <div style="font-size:11px;color:var(--text-3)">${n} items · Total ${rp(total)} · ${Utils.esc(bp.namaPetugas||'-')}</div>
               </div>
             </label>`;
