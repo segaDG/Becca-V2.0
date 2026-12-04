@@ -1610,8 +1610,17 @@ Terima kasih.
 
     const base = cid + dd + ss + yy + bb;
 
-    // Cek apakah sudah ada invoice dengan nomor ini
-    const existing = _invoices.filter(i => i.invoiceNum && (i.invoiceNum === base || i.invoiceNum.startsWith(base)));
+    // Cek apakah sudah ada invoice dengan nomor ini — WAJIB pastikan punya
+    // customer yang SAMA, bukan cuma kebetulan prefix nomor sama. customerId
+    // kosong (cidNum===0) bikin cid jadi "000" utk SEMUA customer yang belum
+    // punya ID (legacy data) — tanpa guard ini, invoice customer lain yang
+    // juga "000" di periode sama bisa kebaca sbg "revisi" invoice ini, padahal
+    // beda perusahaan sama sekali.
+    const existing = _invoices.filter(i => {
+      if (!i.invoiceNum || !(i.invoiceNum === base || i.invoiceNum.startsWith(base))) return false;
+      if (cidNum > 0) return String(i.customerId||'') === cidRaw;
+      return i.customer === custName;
+    });
     if (existing.length === 0) return base;
     return base + 'R'.repeat(existing.length);
   }

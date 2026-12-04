@@ -438,41 +438,39 @@ else { window.SettingsModule = (() => {
 
   async function disable2FA() {
     const user = Auth.currentUser();
-    Modal.confirm({
+    const ok = await Modal.confirm({
       title: 'Matikan 2FA?',
       message: 'Akun Anda akan kembali hanya terlindung password. Lanjutkan?',
       danger: true,
-      okText: 'Ya, matikan',
-      onConfirm: async () => {
-        const fresh = (await DB.getUsers()).find(u => u.id === user.id) || user;
-        fresh.twofaEnabled = false;
-        delete fresh.twofaChannel;
-        delete fresh.twofaBackupCodes;
-        // Keep twofaEmail/twofaPhone (user might re-enable later)
-        await DB.saveUser(fresh);
-        TwoFA.revokeAllTrusted(user.id);
-        DB.logActivity({ type: '2fa_disabled', detail: '2FA dimatikan' });
-        Notify.success('2FA dimatikan');
-        renderKeamanan();
-      },
+      confirmText: 'Ya, matikan',
     });
+    if (!ok) return;
+    const fresh = (await DB.getUsers()).find(u => u.id === user.id) || user;
+    fresh.twofaEnabled = false;
+    delete fresh.twofaChannel;
+    delete fresh.twofaBackupCodes;
+    // Keep twofaEmail/twofaPhone (user might re-enable later)
+    await DB.saveUser(fresh);
+    TwoFA.revokeAllTrusted(user.id);
+    DB.logActivity({ type: '2fa_disabled', detail: '2FA dimatikan' });
+    Notify.success('2FA dimatikan');
+    renderKeamanan();
   }
 
   async function regenerateBackupCodes() {
     const user = Auth.currentUser();
-    Modal.confirm({
+    const ok = await Modal.confirm({
       title: 'Generate backup codes baru?',
       message: 'Kode lama akan tidak berlaku. Pastikan simpan kode baru.',
-      okText: 'Generate',
-      onConfirm: async () => {
-        const { plain, hashed } = await TwoFA.generateBackupCodes(10);
-        const fresh = (await DB.getUsers()).find(u => u.id === user.id) || user;
-        fresh.twofaBackupCodes = hashed;
-        await DB.saveUser(fresh);
-        DB.logActivity({ type: '2fa_backup_regen', detail: 'Backup codes regenerated' });
-        _showBackupCodes(plain);
-      },
+      confirmText: 'Generate',
     });
+    if (!ok) return;
+    const { plain, hashed } = await TwoFA.generateBackupCodes(10);
+    const fresh = (await DB.getUsers()).find(u => u.id === user.id) || user;
+    fresh.twofaBackupCodes = hashed;
+    await DB.saveUser(fresh);
+    DB.logActivity({ type: '2fa_backup_regen', detail: 'Backup codes regenerated' });
+    _showBackupCodes(plain);
   }
 
   function revokeTrusted() {

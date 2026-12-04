@@ -923,6 +923,11 @@ const CustomerModule = (() => {
       pph23: document.getElementById('cf-pph23')?.value === 'true',
     };
 
+    // Customer baru (bukan bagian — bagian pakai _nextBagianId lewat _submitBagian)
+    // WAJIB dapat customerId otomatis, supaya tidak kosong & tidak bikin
+    // invoice-nya collide nomor dengan customer lain yg sama-sama kosong.
+    if (!id && !obj.parentId) obj.customerId = _nextCustomerId();
+
     const oldNama = id ? (_data.find(c=>c.id===id || String(c.id)===String(id))?.nama || null) : null;
 
     if (id) {
@@ -964,6 +969,20 @@ const CustomerModule = (() => {
     Notify.success(id?'Customer diperbarui':'Customer berhasil ditambahkan');
     if (!id) Utils.formDraft?.clear('customer-add'); // hapus draft setelah sukses
     _render();
+  }
+
+  // Customer ID baru = max ID numerik yang sudah dipakai + 1. Dipakai saat
+  // tambah customer baru (bukan bagian) supaya TIDAK ada yang kekosongan ID —
+  // customerId kosong bikin _genInvNo() di invoice.js fallback ke cid "000",
+  // dan DUA customer berbeda yang sama-sama kosong bisa collide nomor invoice
+  // (invoice customer B kebaca sbg "revisi" invoice customer A yang tidak
+  // terkait sama sekali, kalau periode invoice-nya sama).
+  function _nextCustomerId() {
+    const nums = _data
+      .map(c => parseInt(String(c.customerId || '').replace(/[^0-9]/g, ''), 10))
+      .filter(n => !isNaN(n) && n > 0);
+    const max = nums.length ? Math.max(...nums) : 0;
+    return String(max + 1);
   }
 
   /* ── BAGIAN (PLANT/DIVISI) ── */

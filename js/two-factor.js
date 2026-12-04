@@ -6,17 +6,37 @@
 const TwoFA = (() => {
   'use strict';
 
-  const OTP_PENDING_KEY = 'becca_otp_pending';   // {userId, hash, exp, channel, target}
+  const OTP_PENDING_KEY = 'becca_otp_pending';   // {userId, hash, salt, exp, channel, target, attempts}
   const TRUSTED_KEY_PREFIX = 'becca_trusted_devices_';
   const OTP_TTL_MS = 5 * 60 * 1000;
   const TRUST_TTL_MS = 7 * 24 * 60 * 60 * 1000;  // 7 days
   const MAX_ATTEMPTS = 5;
-  const _attempts = new Map();                    // userId → count (in-memory, reset per page load)
+  const OTP_HASH_ITERATIONS = 100000; // PBKDF2 — bikin brute-force 6-digit OTP lambat tanpa bikin verify legit terasa lambat
 
   // ── Helpers ──────────────────────────────────────────────
+  // Backup codes (keyspace besar, 32^8) — SHA-256 polos cukup, JANGAN diubah:
+  // hash lama yang sudah tersimpan di DB (user.twofaBackupCodes) akan jadi tidak
+  // valid lagi kalau algoritma di sini berubah.
   async function _sha256(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('becca_2fa_salt_' + str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  // OTP 6-digit (keyspace cuma 1 juta) — pakai PBKDF2 + salt random per-OTP supaya
+  // brute-force offline (kalau attacker baca localStorage) jadi mahal, bukan
+  // instan. OTP pending selalu short-lived (≤5 menit) jadi aman diubah bebas,
+  // tidak ada hash lama yang perlu tetap valid.
+  function _randomSalt(len = 16) {
+    const buf = new Uint8Array(len);
+    crypto.getRandomValues(buf);
+    return Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function _hashOTP(code, salt) {
+    const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(code)), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: OTP_HASH_ITERATIONS, hash: 'SHA-256' },
+      keyMaterial, 256
+    );
+    return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
   function _randomCode(len = 6) {
     const buf = new Uint32Array(1);
@@ -122,7 +142,8 @@ const TwoFA = (() => {
     if (!user || !user.twofaEnabled) throw new Error('2FA tidak aktif untuk user ini');
     const cfg = await DB.getSettings().catch(() => ({}));
     const code = _randomCode(6);
-    const hash = await _sha256(code);
+    const salt = _randomSalt();
+    const hash = await _hashOTP(code, salt);
     const channel = user.twofaChannel || 'email';
     const target = channel === 'email' ? (user.twofaEmail || user.email) : (user.twofaPhone || '');
     if (!target) throw new Error(`${channel === 'email' ? 'Email' : 'Nomor WhatsApp'} belum di-set di profil 2FA`);
@@ -138,30 +159,35 @@ const TwoFA = (() => {
     }
     try {
       localStorage.setItem(OTP_PENDING_KEY, JSON.stringify({
-        userId: user.id, hash, exp: Date.now() + OTP_TTL_MS, channel,
+        userId: user.id, hash, salt, exp: Date.now() + OTP_TTL_MS, channel, attempts: 0,
         target: target.replace(/(.{2}).+(.{2})/, '$1***$2'), // masked for display
       }));
     } catch {}
-    _attempts.set(user.id, 0);
     return { channel, targetMasked: target.replace(/(.{2}).+(.{2})/, '$1***$2') };
   }
 
   async function verifyOTP(user, inputCode) {
     if (!user || !inputCode) return false;
-    const attempts = (_attempts.get(user.id) || 0) + 1;
-    _attempts.set(user.id, attempts);
-    if (attempts > MAX_ATTEMPTS) {
-      _clearPending();
-      throw new Error('Terlalu banyak percobaan salah. Login ulang.');
-    }
     let pending;
     try { pending = JSON.parse(localStorage.getItem(OTP_PENDING_KEY) || 'null'); } catch {}
     if (!pending || pending.userId !== user.id) throw new Error('Tidak ada OTP pending. Klik "Kirim ulang".');
     if (Date.now() > pending.exp) { _clearPending(); throw new Error('OTP kadaluarsa. Klik "Kirim ulang".'); }
-    const inputHash = await _sha256(String(inputCode).trim());
+
+    // Attempt count disimpan DI DALAM object pending (localStorage), bukan
+    // in-memory — supaya reload halaman di tengah challenge TIDAK mereset
+    // limit percobaan (reload lalu attempts balik ke 0 = brute-force terbuka
+    // lagi tiap reload, padahal pending OTP yg sama masih valid 5 menit).
+    const attempts = (pending.attempts || 0) + 1;
+    if (attempts > MAX_ATTEMPTS) {
+      _clearPending();
+      throw new Error('Terlalu banyak percobaan salah. Login ulang.');
+    }
+    pending.attempts = attempts;
+    try { localStorage.setItem(OTP_PENDING_KEY, JSON.stringify(pending)); } catch {}
+
+    const inputHash = await _hashOTP(String(inputCode).trim(), pending.salt);
     if (inputHash !== pending.hash) return false;
     _clearPending();
-    _attempts.delete(user.id);
     return true;
   }
 
