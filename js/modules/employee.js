@@ -224,7 +224,7 @@ const EmployeeModule = (() => {
       <div style="display:flex;gap:var(--s3);margin-bottom:var(--s4);flex-wrap:wrap">
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:12px 18px;min-width:140px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
           <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Aktif</div>
-          <div style="font-size:18px;font-weight:700;color:var(--success);font-family:var(--font-mono)">${active.filter(e=>['AKTIF','ACTIVE','Active','Tetap'].includes(e.status)).length}</div>
+          <div style="font-size:18px;font-weight:700;color:var(--success);font-family:var(--font-mono)">${active.length}</div>
         </div>
         ${depts.map(dept => {
           const count = active.filter(e=>(e.divisi||e.departemen)===dept).length;
@@ -236,10 +236,6 @@ const EmployeeModule = (() => {
             <div style="font-size:18px;font-weight:700;color:var(--primary-h);font-family:var(--font-mono)">${count}</div>
           </div>`;
         }).join('')}
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:12px 18px;min-width:120px;box-shadow:0 1px 4px rgba(0,0,0,.08)">
-          <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">Tanpa Divisi</div>
-          <div style="font-size:18px;font-weight:700;color:var(--text-2);font-family:var(--font-mono)">${active.filter(e=>!(e.divisi||e.departemen)).length}</div>
-        </div>
         ${(()=>{
           const hasKtp = active.filter(e=>e.ktpUrl).length;
           const hasFace = active.filter(e=>e.faceDescriptors?.length).length;
