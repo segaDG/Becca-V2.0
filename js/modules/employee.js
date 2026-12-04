@@ -2678,11 +2678,30 @@ const EmployeeModule = (() => {
     if (!p) return null;
     const emp = _employees.find(e => e.id === p.empId);
     const settings = window._beccaSettings || {};
+    const fmtTgl = (s) => s ? new Date(s).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}) : '-';
+    const earnings = [
+      { label: `Gaji Pokok (${p.hariKerja||'-'} hari kerja)`, value: p.gajiPokok||0 },
+      (p.tunjangan||0)>0   ? { label: 'Tunjangan', value: p.tunjangan } : null,
+      (p.bonus||0)>0       ? { label: 'Bonus',     value: p.bonus,  accent: true } : null,
+      (p.lembur||0)>0      ? { label: 'Lembur',    value: p.lembur, accent: true } : null,
+    ].filter(Boolean);
+    const deductions = [
+      (p.potonganAbsensi||0)>0 ? { label: `Alpha (${p.hariAlpha||0} hari)`, value: p.potonganAbsensi } : null,
+      (p.potonganHutang||0)>0  ? { label: 'Potongan Hutang',                value: p.potonganHutang } : null,
+    ].filter(Boolean);
+    const totalEarnings   = earnings.reduce((s,r)=>s+r.value, 0);
+    const totalDeductions = deductions.reduce((s,r)=>s+r.value, 0);
     return {
-      p, emp,
+      p, emp, earnings, deductions, totalEarnings, totalDeductions,
       companyName: settings.namaPerusahaan || settings.nama || 'Perusahaan',
-      logoUrl: settings.logoUrl || '',
+      // Logo upload Settings diutamakan; fallback ke logo default BECCA
+      // (absolute URL dari location.origin — WAJIB absolute, bukan relative,
+      // karena printSlipGaji() nulis HTML ke window.open('','_blank') yang
+      // base URL-nya "about:blank", relative path tidak akan resolve di situ).
+      logoUrl: settings.logoUrl || (typeof location !== 'undefined' ? location.origin + '/img/logo-bps.png' : ''),
       monthName: _MONTH_NAMES_ID[(p.bulan||1)-1],
+      periodeLabel: (p.periodeStart && p.periodeEnd) ? `${fmtTgl(p.periodeStart)} – ${fmtTgl(p.periodeEnd)}` : '-',
+      tglDibayarLabel: p.tglDibayar ? fmtTgl(p.tglDibayar) : '',
       noSlip: 'SG/' + (p.tahun||'') + (String(p.bulan||0).padStart(2,'0')) + '/' + (p.id||'').slice(-6).toUpperCase(),
     };
   }
@@ -2690,51 +2709,69 @@ const EmployeeModule = (() => {
   function openSlipGaji(payId) {
     const d = _slipGajiData(payId);
     if (!d) return;
-    const { p, emp, companyName, logoUrl, monthName, noSlip } = d;
+    const { p, emp, earnings, deductions, totalEarnings, totalDeductions, companyName, logoUrl, monthName, periodeLabel, tglDibayarLabel, noSlip } = d;
     const isLunas = p.statusPayroll === 'Lunas';
+    const col = (title, rows, total, totalColor) => `
+      <div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:6px">${title}</div>
+        ${rows.length ? rows.map(r => `
+          <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px solid var(--border2)">
+            <span>${Utils.esc(r.label)}</span>
+            <span style="font-weight:600;font-family:monospace;white-space:nowrap;${r.accent?'color:var(--success)':''}">${Utils.formatRupiah(r.value,false)}</span>
+          </div>`).join('') : `<div style="font-size:11px;color:var(--text-3);padding:4px 0">-</div>`}
+        <div style="display:flex;justify-content:space-between;gap:8px;padding-top:6px;margin-top:2px;border-top:1px solid var(--border);font-size:12px;font-weight:700">
+          <span>Total</span>
+          <span style="font-family:monospace;${totalColor?'color:'+totalColor:''}">${Utils.formatRupiah(total,false)}</span>
+        </div>
+      </div>`;
     const mid = Utils.uid();
     Modal.open({ id: mid, title: 'Slip Gaji — ' + Utils.esc(p.empNama||''), size: 'modal-md',
-      body: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid var(--border);border-radius:8px">
-        <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--border);padding-bottom:14px;margin-bottom:16px">
-          ${logoUrl ? `<img src="${logoUrl}" alt="Logo ${Utils.esc(companyName)}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
-          <div style="flex:1;text-align:${logoUrl?'left':'center'}">
-            <div style="font-size:17px;font-weight:800;color:var(--heading)">${Utils.esc(companyName)}</div>
-            <div style="font-size:11px;color:var(--text-3);margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Slip Gaji Karyawan — ${monthName} ${p.tahun}</div>
+      body: `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:28px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
+        <div style="display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--primary);padding-bottom:16px;margin-bottom:18px">
+          <img src="${logoUrl}" alt="Logo ${Utils.esc(companyName)}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'">
+          <div style="flex:1">
+            <div style="font-size:18px;font-weight:800;color:var(--heading)">${Utils.esc(companyName)}</div>
+            <div style="font-size:11px;color:var(--primary-h);margin-top:2px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Slip Gaji Karyawan</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:13px;font-weight:700;color:var(--text)">${monthName} ${p.tahun}</div>
+            <div style="font-size:10px;color:var(--text-3);font-family:monospace;margin-top:2px">${noSlip}</div>
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:11px;color:var(--text-3)">
-          <span>No. ${noSlip}</span>
-          <span style="font-weight:700;padding:2px 8px;border-radius:4px;${isLunas?'background:rgba(34,197,94,.15);color:var(--success)':'background:rgba(234,179,8,.15);color:var(--warning)'}">${isLunas?'SUDAH DIBAYAR':'BELUM DIBAYAR'}</span>
+        <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+          <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;${isLunas?'background:rgba(34,197,94,.15);color:var(--success)':'background:rgba(234,179,8,.15);color:var(--warning)'}">${isLunas ? 'SUDAH DIBAYAR' + (tglDibayarLabel?' · '+tglDibayarLabel:'') : 'BELUM DIBAYAR'}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px">
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
-          <div><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
-          <div style="grid-column:1/-1"><div style="font-size:10px;color:var(--text-3);text-transform:uppercase">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;background:var(--surface2)">
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
+          <div><div style="font-size:9px;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em">Periode Kerja</div><div style="font-weight:600">${periodeLabel}</div></div>
         </div>
-        <div style="margin-bottom:10px">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:6px">Pendapatan</div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)">
-            <span>Gaji Pokok (${p.hariKerja||'-'} hari kerja)</span>
-            <span style="font-weight:600;font-family:monospace">${Utils.formatRupiah(p.gajiPokok||0,false)}</span>
-          </div>
-          ${(p.tunjangan||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Tunjangan</span><span style="font-weight:600;font-family:monospace">${Utils.formatRupiah(p.tunjangan,false)}</span></div>`:''}
-          ${(p.bonus||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Bonus</span><span style="font-weight:600;font-family:monospace;color:var(--success)">${Utils.formatRupiah(p.bonus,false)}</span></div>`:''}
-          ${(p.lembur||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Lembur</span><span style="font-weight:600;font-family:monospace;color:var(--success)">${Utils.formatRupiah(p.lembur,false)}</span></div>`:''}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px">
+          ${col('Pendapatan', earnings, totalEarnings)}
+          ${col('Potongan', deductions, totalDeductions, deductions.length?'var(--danger)':null)}
         </div>
-        ${((p.potonganAbsensi||0)+(p.potonganHutang||0))>0?`
-        <div style="margin-bottom:10px">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);margin-bottom:6px">Potongan</div>
-          ${(p.potonganAbsensi||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Alpha (${p.hariAlpha||0} hari)</span><span style="font-weight:600;font-family:monospace;color:var(--danger)">- ${Utils.formatRupiah(p.potonganAbsensi,false)}</span></div>`:''}
-          ${(p.potonganHutang||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border2)"><span>Potongan Hutang</span><span style="font-weight:600;font-family:monospace;color:var(--danger)">- ${Utils.formatRupiah(p.potonganHutang,false)}</span></div>`:''}
-        </div>`:''}
-        <div style="border-top:2px solid var(--border);padding-top:12px;margin-top:4px;display:flex;justify-content:space-between;align-items:center">
+        <div style="border-top:3px solid var(--primary);padding-top:14px;margin-top:4px;display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:14px;font-weight:700">TOTAL TAKE-HOME</span>
-          <span style="font-size:20px;font-weight:800;font-family:monospace;color:var(--primary-h)">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
+          <span style="font-size:22px;font-weight:800;font-family:monospace;color:var(--primary-h)">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
         </div>
-        <div style="margin-top:20px;padding-top:12px;border-top:1px dashed var(--border);font-size:11px;color:var(--text-3);text-align:center">
-          Dokumen ini dihasilkan otomatis oleh sistem — diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:32px">
+          <div style="text-align:center">
+            <div style="border-bottom:1px solid var(--text-3);height:40px"></div>
+            <div style="font-size:11px;color:var(--text-3);margin-top:4px">Diterima oleh</div>
+            <div style="font-size:12px;font-weight:600;margin-top:2px">${Utils.esc(p.empNama||'')}</div>
+          </div>
+          <div style="text-align:center">
+            <div style="border-bottom:1px solid var(--text-3);height:40px"></div>
+            <div style="font-size:11px;color:var(--text-3);margin-top:4px">Mengetahui</div>
+            <div style="font-size:12px;font-weight:600;margin-top:2px">HR / Finance</div>
+          </div>
+        </div>
+        <div style="margin-top:20px;padding-top:12px;border-top:1px dashed var(--border);font-size:10px;color:var(--text-3);text-align:center;line-height:1.5">
+          Dokumen RAHASIA — hanya untuk ${Utils.esc(p.empNama||'karyawan bersangkutan')}.<br>
+          Dihasilkan otomatis oleh sistem, diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}.
         </div>
       </div>`,
       footer: `<button class="btn btn-ghost" onclick="Modal.close('${mid}')">Tutup</button>
@@ -2747,53 +2784,74 @@ const EmployeeModule = (() => {
   function printSlipGaji(payId) {
     const d = _slipGajiData(payId);
     if (!d) return;
-    const { p, emp, companyName, logoUrl, monthName, noSlip } = d;
+    const { p, emp, earnings, deductions, totalEarnings, totalDeductions, companyName, logoUrl, monthName, periodeLabel, tglDibayarLabel, noSlip } = d;
     const isLunas = p.statusPayroll === 'Lunas';
     const win = window.open('', '_blank');
     if (!win) { Notify.warning('Popup diblokir browser — izinkan popup untuk mencetak'); return; }
-    const row = (l,v,bold,color) => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid #e2e8f0"><span>${l}</span><span style="font-weight:${bold?700:600};font-family:monospace;${color?'color:'+color:''}">${v}</span></div>`;
+    const NAVY = '#3B4E87', NAVY_D = '#2C3B65';
+    const row = (l,v,accent) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px solid #e2e8f0"><span>${l}</span><span style="font-weight:600;font-family:monospace;white-space:nowrap;${accent?'color:#16a34a':''}">${Utils.formatRupiah(v,false)}</span></div>`;
+    const col = (title, rows, total, totalColor) => `
+      <div style="flex:1">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:6px">${title}</div>
+        ${rows.length ? rows.map(r => row(Utils.esc(r.label), r.value, r.accent)).join('') : '<div style="font-size:11px;color:#94a3b8;padding:4px 0">-</div>'}
+        <div style="display:flex;justify-content:space-between;gap:8px;padding-top:6px;margin-top:2px;border-top:1px solid #cbd5e1;font-size:12px;font-weight:700">
+          <span>Total</span><span style="font-family:monospace;${totalColor?'color:'+totalColor:''}">${Utils.formatRupiah(total,false)}</span>
+        </div>
+      </div>`;
     win.document.write(`<!DOCTYPE html><html><head><title>Slip Gaji - ${Utils.esc(p.empNama||'')}</title>
       <style>
         *{margin:0;padding:0;box-sizing:border-box}
         body{font-family:system-ui,-apple-system,sans-serif;color:#1e293b;padding:28px}
-        .slip{max-width:480px;margin:0 auto}
-        @page{size:A5;margin:14mm}
+        .slip{max-width:500px;margin:0 auto}
+        @page{size:A5;margin:12mm}
         @media print{body{padding:0}}
       </style>
     </head><body><div class="slip">
-      <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #1e293b;padding-bottom:14px;margin-bottom:16px">
-        ${logoUrl ? `<img src="${logoUrl}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
-        <div style="flex:1;text-align:${logoUrl?'left':'center'}">
-          <div style="font-size:17px;font-weight:800">${Utils.esc(companyName)}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px;text-transform:uppercase;letter-spacing:.06em">Slip Gaji Karyawan — ${monthName} ${p.tahun}</div>
+      <div style="display:flex;align-items:center;gap:14px;border-bottom:3px solid ${NAVY};padding-bottom:16px;margin-bottom:18px">
+        <img src="${logoUrl}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'">
+        <div style="flex:1">
+          <div style="font-size:18px;font-weight:800;color:${NAVY_D}">${Utils.esc(companyName)}</div>
+          <div style="font-size:11px;color:${NAVY};margin-top:2px;text-transform:uppercase;letter-spacing:.07em;font-weight:700">Slip Gaji Karyawan</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:13px;font-weight:700">${monthName} ${p.tahun}</div>
+          <div style="font-size:10px;color:#64748b;font-family:monospace;margin-top:2px">${noSlip}</div>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:11px;color:#64748b">
-        <span>No. ${noSlip}</span>
-        <span style="font-weight:700">${isLunas?'SUDAH DIBAYAR':'BELUM DIBAYAR'}</span>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+        <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;${isLunas?'background:#dcfce7;color:#15803d':'background:#fef9c3;color:#a16207'}">${isLunas ? 'SUDAH DIBAYAR' + (tglDibayarLabel?' · '+tglDibayarLabel:'') : 'BELUM DIBAYAR'}</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px">
-        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
-        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
-        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
-        <div><div style="font-size:10px;color:#64748b;text-transform:uppercase">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
-        <div style="grid-column:1/-1"><div style="font-size:10px;color:#64748b;text-transform:uppercase">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
+      <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin-bottom:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;background:#f8fafc">
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">Nama</div><div style="font-weight:600">${Utils.esc(p.empNama||'')}</div></div>
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">NIK</div><div style="font-weight:600">${Utils.esc(emp?.nik||emp?.nip||'-')}</div></div>
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">Jabatan</div><div style="font-weight:600">${Utils.esc(emp?.jabatan||'-')}</div></div>
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">Divisi</div><div style="font-weight:600">${Utils.esc(emp?.divisi||emp?.departemen||'-')}</div></div>
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">No. Rekening</div><div style="font-weight:600">${Utils.esc(emp?.noRek||'-')}</div></div>
+        <div><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.04em">Periode Kerja</div><div style="font-weight:600">${periodeLabel}</div></div>
       </div>
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:6px">Pendapatan</div>
-      ${row('Gaji Pokok ('+(p.hariKerja||'-')+' hari kerja)', Utils.formatRupiah(p.gajiPokok||0,false))}
-      ${(p.tunjangan||0)>0?row('Tunjangan', Utils.formatRupiah(p.tunjangan,false)):''}
-      ${(p.bonus||0)>0?row('Bonus', Utils.formatRupiah(p.bonus,false), false, '#16a34a'):''}
-      ${(p.lembur||0)>0?row('Lembur', Utils.formatRupiah(p.lembur,false), false, '#16a34a'):''}
-      ${((p.potonganAbsensi||0)+(p.potonganHutang||0))>0?`
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:12px 0 6px">Potongan</div>
-      ${(p.potonganAbsensi||0)>0?row('Alpha ('+(p.hariAlpha||0)+' hari)', '- '+Utils.formatRupiah(p.potonganAbsensi,false), false, '#dc2626'):''}
-      ${(p.potonganHutang||0)>0?row('Potongan Hutang', '- '+Utils.formatRupiah(p.potonganHutang,false), false, '#dc2626'):''}`:''}
-      <div style="border-top:2px solid #1e293b;padding-top:12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;gap:20px;margin-bottom:16px">
+        ${col('Pendapatan', earnings, totalEarnings)}
+        ${col('Potongan', deductions, totalDeductions, deductions.length?'#dc2626':null)}
+      </div>
+      <div style="border-top:3px solid ${NAVY};padding-top:14px;margin-top:4px;display:flex;justify-content:space-between;align-items:center">
         <span style="font-size:14px;font-weight:700">TOTAL TAKE-HOME</span>
-        <span style="font-size:20px;font-weight:800;font-family:monospace">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
+        <span style="font-size:22px;font-weight:800;font-family:monospace;color:${NAVY_D}">${Utils.formatRupiah(p.totalGaji||0,false)}</span>
       </div>
-      <div style="margin-top:20px;padding-top:12px;border-top:1px dashed #cbd5e1;font-size:11px;color:#94a3b8;text-align:center">
-        Dokumen ini dihasilkan otomatis oleh sistem — diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:32px">
+        <div style="text-align:center">
+          <div style="border-bottom:1px solid #94a3b8;height:40px"></div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px">Diterima oleh</div>
+          <div style="font-size:12px;font-weight:600;margin-top:2px">${Utils.esc(p.empNama||'')}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="border-bottom:1px solid #94a3b8;height:40px"></div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px">Mengetahui</div>
+          <div style="font-size:12px;font-weight:600;margin-top:2px">HR / Finance</div>
+        </div>
+      </div>
+      <div style="margin-top:20px;padding-top:12px;border-top:1px dashed #cbd5e1;font-size:10px;color:#94a3b8;text-align:center;line-height:1.5">
+        Dokumen RAHASIA — hanya untuk ${Utils.esc(p.empNama||'karyawan bersangkutan')}.<br>
+        Dihasilkan otomatis oleh sistem, diterbitkan ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}.
       </div>
     </div>
     <script>setTimeout(()=>{window.print()},300)<\/script>

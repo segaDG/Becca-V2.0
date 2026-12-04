@@ -309,18 +309,13 @@ const CustomerModule = (() => {
     <div class="page-header">
       <div class="page-header-left">
         <h2>Data Customer</h2>
-        <p>Manajemen data perusahaan klien catering — ${_data.length} perusahaan</p>
+        <p>Management Client</p>
       </div>
       ${canEdit ? `<div class="page-header-right">
         <button class="btn btn-ghost btn-sm" onclick="CustomerModule._bulkUpdateTax()" title="Terapkan PB1/PPH23 sesuai referensi per-customer yang sudah diketahui"
           style="font-size:11px;color:var(--text-2)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           Restore Pajak ke Referensi
-        </button>
-        <button class="btn btn-ghost btn-sm" onclick="CustomerModule._bulkRecalcPrices()" title="Set semua harga shift = Harga/Pax (harga dasar)"
-          style="font-size:11px;color:var(--text-2)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          Recalc Harga
         </button>
         <button class="btn btn-ghost" onclick="CustomerModule.openTrash()" title="Trash">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M8 6V4h8v2"/></svg>
@@ -1258,45 +1253,6 @@ const CustomerModule = (() => {
     ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = base; });
   }
 
-  async function _bulkRecalcPrices() {
-    // Preview: semua harga shift = harga/pax
-    const sample = _data.slice(0, 3).map(c => {
-      const h = c.hargaPerPax ?? 0;
-      return `<tr><td style="padding:4px 8px;font-size:12px">${c.nama}</td>
-        <td style="padding:4px 8px;text-align:right;font-family:var(--font-mono);font-size:12px">${h.toLocaleString()}</td>
-        <td style="padding:4px 8px;text-align:right;font-family:var(--font-mono);font-size:12px;font-weight:700;color:#10b981">${h.toLocaleString()}</td></tr>`;
-    }).join('');
-    const ok = await Modal.confirm({
-      title: 'Recalculate Harga Semua Customer',
-      message: `<p style="font-size:13px;margin-bottom:10px">Semua harga shift = <strong>Harga/Pax (Harga Dasar)</strong><br>
-        Diterapkan ke: Breakfast, Shift 1/2/3, OT, Snack, Snack Berat. <strong>Spare = 0.</strong><br>
-        <em style="font-size:12px;color:var(--text-3)">Potongan PPH23, Biaya Box, Biaya Lainnya dihitung di estimasi budget Daily Order.</em></p>
-        <table style="width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:6px;overflow:hidden">
-          <thead><tr style="background:var(--surface2);font-size:11px;font-weight:700">
-            <th style="padding:4px 8px;text-align:left">Customer</th>
-            <th style="padding:4px 8px;text-align:right">Harga/Pax</th>
-            <th style="padding:4px 8px;text-align:right">= Semua Shift</th>
-          </tr></thead>
-          <tbody>${sample}</tbody>
-        </table>
-        ${_data.length > 3 ? `<p style="font-size:11px;color:var(--text-3);margin-top:6px">...dan ${_data.length - 3} customer lainnya</p>` : ''}`,
-      confirmText: 'Ya, Terapkan ke Semua',
-    });
-    if (!ok) return;
-    _data.forEach(c => {
-      const h = c.hargaPerPax ?? 0;
-      c.hargaBreakfast = h;
-      c.hargaShift1  = h; c.hargaSpare1  = 0; c.hargaOT1    = h; c.hargaSnack1  = h;
-      c.hargaShift2  = h; c.hargaSpare2  = 0; c.hargaOT2    = h; c.hargaSnack2  = h;
-      c.hargaShift3  = h; c.hargaSpare3  = 0; c.hargaOT3    = h; c.hargaSnack3  = h;
-      c.hargaSnackBerat = h;
-    });
-    localStorage.setItem('becca_customers', JSON.stringify(_data));
-    _data.forEach(c => DB.saveCustomer({...c}).catch(()=>{}));
-    _render();
-    Notify.success('Harga semua customer berhasil dihitung ulang ✓');
-  }
-
   async function _bulkUpdateTax() {
     // Dulu tombol ini set PB1=Ada & PPH23=Ada untuk SEMUA customer tanpa
     // kecuali — menimpa ketentuan pajak yang sebenarnya beda-beda per
@@ -1398,7 +1354,7 @@ const CustomerModule = (() => {
     Notify.success(`Koordinat berhasil diambil: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
   }
 
-  return { init, switchTab, setSearch, _setSearchDebounced, sortBy, openModal, _submit, _fillAllShifts, _bulkUpdateTax, _bulkRecalcPrices, _fixSticky, editCustomerId, _saveCustomerId, deleteCustomer, openTrash, _restoreFromTrash, _permanentDelete, _previewLoc, _useMyLocation, _parseMapLink, _openBagianModal, _openBagianForm, _submitBagian, _fillFromParent, _openInvoiceModeAfterSave, _saveInvoiceMode };
+  return { init, switchTab, setSearch, _setSearchDebounced, sortBy, openModal, _submit, _fillAllShifts, _bulkUpdateTax, _fixSticky, editCustomerId, _saveCustomerId, deleteCustomer, openTrash, _restoreFromTrash, _permanentDelete, _previewLoc, _useMyLocation, _parseMapLink, _openBagianModal, _openBagianForm, _submitBagian, _fillFromParent, _openInvoiceModeAfterSave, _saveInvoiceMode };
 })();
 
 window.CustomerModule = CustomerModule;
