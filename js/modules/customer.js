@@ -386,6 +386,17 @@ const CustomerModule = (() => {
         [data-theme="dark"] tbody tr:hover .cst-s0,
         [data-theme="dark"] tbody tr:hover .cst-s1,
         [data-theme="dark"] tbody tr:hover .cst-s2 { background:#1e2040!important; }
+        /* Zebra background utk SEMUA kolom (bukan cuma kolom sticky di atas) —
+           supaya Nama Singkat/Jenis Pelayanan/dst konsisten sama Nama
+           Perusahaan. Baris "bagian" (sub-divisi) dikecualikan — warnanya
+           tetap dikontrol manual via inline style (lihat class cst-bagian-row)
+           sebagai penanda sub-divisi, bukan ikut pola zebra biasa. */
+        tbody tr:nth-child(odd):not(.cst-bagian-row)  td { background:#ffffff; }
+        tbody tr:nth-child(even):not(.cst-bagian-row) td { background:#f4f4f8; }
+        tbody tr:hover:not(.cst-bagian-row) td { background:#eef0fb; }
+        [data-theme="dark"] tbody tr:nth-child(odd):not(.cst-bagian-row)  td { background:#16182a; }
+        [data-theme="dark"] tbody tr:nth-child(even):not(.cst-bagian-row) td { background:#1e2030; }
+        [data-theme="dark"] tbody tr:hover:not(.cst-bagian-row) td { background:#1e2040; }
         /* Desktop: show full name, hide short */
         .cst-short { display:none; }
         /* Mobile: hide # and ID cols, Nama sticks at left:0, show short name */
@@ -442,20 +453,14 @@ const CustomerModule = (() => {
           ${!list.length ? `<tr><td colspan="33">${UI.empty({iconKey:'user', title:'Tidak ada data customer', desc:'Belum ada customer yang cocok dengan filter'})}</td></tr>` :
             list.map((c, i) => {
               const ak = (c.status||'AKTIF')==='AKTIF';
-              // Solid backgrounds for sticky columns (no transparent!)
-              const bg       = i%2===1 ? '#f4f4f8' : '#ffffff';
-              const bgHover  = 'var(--primary-bg,rgba(99,102,241,.12))';
-              // Dark mode handled via CSS var fallback
-              const bgS      = `var(--surface,${bg})`;  // fallback solid
-              const bgS2     = i%2===1 ? 'var(--surface2,#f4f4f8)' : 'var(--surface,#ffffff)';
               const sc = ak
                 ? 'background:rgba(16,185,129,.12);color:#10b981;border:1px solid rgba(16,185,129,.3)'
                 : 'background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.25)';
-              // Sticky cell bg must be solid — use actual computed color per row
-              // sticky handled by CSS .cst-s0/s1/s2
+              // Sticky cell bg handled by CSS .cst-s0/s1/s2; zebra bg utk kolom
+              // lain handled by CSS tbody tr:nth-child(odd/even):not(.cst-bagian-row) td
               const isBagian = !!c.parentId;
               const bagianBg = isBagian ? 'var(--surface2,#f5f5fb)' : '';
-              return `<tr style="border-bottom:1px solid var(--border);background:${bagianBg};${isBagian?'border-left:3px solid rgba(99,102,241,.4)':''}"
+              return `<tr class="${isBagian?'cst-bagian-row':''}" style="border-bottom:1px solid var(--border);background:${bagianBg};${isBagian?'border-left:3px solid rgba(99,102,241,.4)':''}"
                 onmouseenter="this.style.background='var(--surface-hover,#eef0fb)'"
                 onmouseleave="this.style.background='${bagianBg}'">
                 <td class="cst-s0" style="padding:8px 10px;text-align:center;font-size:${isBagian?'13px':'10px'};color:${isBagian?'rgba(99,102,241,.5)':'var(--text-3)'};white-space:nowrap">${isBagian?'↳':(i+1)}</td>
