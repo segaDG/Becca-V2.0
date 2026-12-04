@@ -411,7 +411,7 @@ const CustomerModule = (() => {
         <table style="width:100%;border-collapse:collapse;min-width:2400px;font-size:11px">
 
                <thead>
-            <tr style="background:var(--thead-bg)">
+            <tr style="background:#6366f1">
               ${_th('#','','center','36px','cst-s0')}
               ${_th('ID','','center','52px','cst-s1')}
               ${_thS('nama','Nama Perusahaan','220px','left','cst-s2')}
